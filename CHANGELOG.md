@@ -1,0 +1,22 @@
+# Lịch sử phiên bản
+
+## 1.3.1 · 19/12/2026
+- Giao diện nền sáng trắng xanh làm mặc định, không tự đổi theo chế độ tối của máy.
+- Thêm nút "Nền tối / Nền sáng" ở đầu trang, nhớ lựa chọn.
+
+## 1.3.0 · 19/12/2026
+- Hồ sơ sửa chữa 9 bước nối nhau: tiếp nhận, kiểm tra xe, báo giá, khách xác nhận từng dòng, lệnh sửa chữa, kiểm tra chất lượng, thanh toán, hóa đơn, giao xe.
+- Phát sinh khi đang sửa thành báo giá bổ sung, chỉ tính tiền và xuất kho khi khách đồng ý.
+- Hóa đơn tự cấp số khi thu tiền (xưởng, sửa nhanh, bán quầy), in được, có số tiền bằng chữ.
+- Tab Hóa đơn: sổ hóa đơn bán ra theo tháng, tải bảng kê CSV.
+- Cài đặt: mã số thuế của tiệm, ký hiệu hóa đơn.
+
+## 1.2.0 · 19/12/2026
+- Sửa nhanh cho việc nhỏ, thu tiền một bước.
+- Danh mục khách hàng và xe, nhắc bảo dưỡng.
+- Phụ tùng chia nhóm, có vật tư sửa chữa; dịch vụ sửa chữa gắn sẵn vật tư.
+- Nhập mua: thêm hàng mới, nhà cung cấp mới ngay trên phiếu; trả hàng nhà cung cấp.
+- Bảo hành 0 đồng, chốt ca thu ngân, sao lưu và khôi phục dữ liệu.
+
+## 1.1.0 · 18/12/2026
+- Bản đầu: xưởng sửa chữa, bán quầy, kho, công nợ, lương, sổ kế toán, báo cáo tài chính.
