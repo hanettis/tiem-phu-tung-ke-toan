@@ -1,5 +1,14 @@
 # Lịch sử phiên bản
 
+## 1.4.0 · 21/12/2026
+- Menu bên trái chia nhóm: Bán hàng dịch vụ, Kho hàng hóa, Kế toán, Nhân sự, Hệ thống.
+- Đăng nhập bằng tên và mã PIN. Đầu trang hiện người đang dùng, có nút Đổi người.
+- 7 vai trò: chủ tiệm, quản lý, kế toán, cố vấn dịch vụ, thu ngân, thợ, thủ kho. Mỗi vai trò chỉ thấy mục được giao.
+- Chặn thao tác theo quyền: thu tiền, giảm giá, hủy phiếu, sửa giá, nhập kho, thu chi, lương, khóa sổ, cài đặt.
+- Mục Phân quyền cho chủ tiệm: đặt vai trò và PIN cho từng người, bảng tick quyền theo vai trò.
+- Thợ chỉ thấy xe được giao cho mình, không thấy doanh thu.
+- Nhật ký hồ sơ ghi tên người thao tác.
+
 ## 1.3.1 · 19/12/2026
 - Giao diện nền sáng trắng xanh làm mặc định, không tự đổi theo chế độ tối của máy.
 - Thêm nút "Nền tối / Nền sáng" ở đầu trang, nhớ lựa chọn.
