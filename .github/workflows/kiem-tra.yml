@@ -1,0 +1,31 @@
+name: Kiểm tra
+on:
+  push:
+    branches: [main, ban-that]
+  pull_request:
+jobs:
+  kiem-tra:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kiểm tra tính tiền, ghi sổ
+        run: npm test
+      - name: Kiểm tra cơ sở dữ liệu
+        run: ./db/test.sh
+      - name: Kiểm tra nhiều máy bán cùng lúc
+        run: ./db/test_dong_thoi.sh

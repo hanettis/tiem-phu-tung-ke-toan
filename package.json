@@ -1,0 +1,12 @@
+{
+  "name": "tiem-phu-tung-ke-toan",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "description": "Phần mềm kế toán tiệm bán và sửa chữa phụ tùng xe",
+  "scripts": {
+    "test": "node --test tests/core/*.test.js",
+    "test:db": "./db/test.sh"
+  },
+  "engines": { "node": ">=20" }
+}

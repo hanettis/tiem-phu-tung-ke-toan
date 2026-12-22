@@ -16,3 +16,9 @@
 - Mỗi phiên bản có một tag Git (`v1.3.0`, `v1.4.0`…) và một bản phát hành trên GitHub.
 - Lịch sử thay đổi xem trong `CHANGELOG.md`.
 - Số phiên bản hiện ở góc trên của trang.
+
+
+## Bản chạy thật (đang làm)
+
+Nhánh `ban-that` có phần cơ sở dữ liệu PostgreSQL, hàm máy chủ, phân quyền và bộ kiểm tra tự động. Xem [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md).
+Bản demo `index.html` vẫn giữ nguyên.
