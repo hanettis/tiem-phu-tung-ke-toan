@@ -5,20 +5,35 @@ const { chromium } = require('playwright');
   pg.on('pageerror', (e) => errs.push('pageerror ' + e.message)); pg.on('console', (m) => m.type() === 'error' && errs.push('console ' + m.text()));
   const toast = async () => (await pg.locator('#thongbao').innerText()).trim();
   const step = async (name, fn) => { try { await fn(); console.log('OK  ', name); } catch (e) { console.log('FAIL', name, e.message.split('\n')[0]); await pg.screenshot({ path: 'fail-' + name.replace(/\W+/g, '_') + '.png' }); } };
-  const login = async (email) => {
+  const login = async (email, mk) => {
     await pg.goto('http://localhost:8787/app/?api=local'); await pg.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await pg.goto('http://localhost:8787/app/?api=local');
-    await pg.fill('input[name=email]', email); await pg.fill('input[name=mk]', 'matkhau123'); await pg.click('button:has-text("Đăng nhập")');
-    await pg.waitForSelector('nav.ben');
+    await pg.fill('input[name=email]', email); await pg.fill('input[name=mk]', mk || (email === 'han' ? 'matkhau-admin' : 'matkhau123')); await pg.click('button:has-text("Đăng nhập")');
+    await pg.waitForSelector('nav.ben', { timeout: 5000 });
   };
   const pick = async (scope, text, choose) => { const i = pg.locator(scope + ' .goiy input').first(); await i.fill(text); await pg.waitForTimeout(150); await pg.locator(scope + ' .goiy li', { hasText: choose }).first().click(); };
 
-  await step('sai mật khẩu', async () => {
-    await pg.goto('http://localhost:8787/app/?api=local');
-    await pg.fill('input[name=email]', 'admin@tiem.vn'); await pg.fill('input[name=mk]', 'sai'); await pg.click('button:has-text("Đăng nhập")');
-    await pg.waitForSelector('#dnLoi:has-text("Sai email")');
+  await step('tạo Admin đầu tiên trên trang', async () => {
+    await pg.goto('http://localhost:8787/app/?api=local'); await pg.waitForSelector('#fKT');
+    await pg.fill('#fKT [name=ten]', 'Hân'); await pg.fill('#fKT [name=tdn]', 'Han'); await pg.fill('#fKT [name=sdt]', '0912 345 678');
+    await pg.fill('#fKT [name=mk]', 'matkhau-admin'); await pg.click('#fKT button'); await pg.waitForSelector('nav.ben >> text=Admin');
   });
-  await step('admin đăng nhập', () => login('admin@tiem.vn'));
+  await step('admin tạo tài khoản thu ngân, thợ', async () => {
+    await pg.click('nav >> text=Tài khoản, cài đặt'); await pg.waitForSelector('#nvThem');
+    for (const [ten, tdn, sdt, vt] of [['Chị Lan', 'lan', '0909111000', 'thungan'], ['Thợ Minh', 'minh', '', 'tho']]) {
+      await pg.fill('#nvTen', ten); await pg.fill('#nvTdn', tdn); await pg.fill('#nvSdt', sdt); await pg.fill('#nvMk', 'matkhau123');
+      await pg.selectOption('#nvVt', vt); await pg.click('#nvThem'); await pg.waitForSelector(`td:has-text("${ten}")`);
+    }
+  });
+  await step('đăng xuất, sai mật khẩu', async () => {
+    await pg.click('#dx'); await pg.waitForSelector('#fDN');
+    await pg.fill('input[name=email]', 'han'); await pg.fill('input[name=mk]', 'sai'); await pg.click('button:has-text("Đăng nhập")');
+    await pg.waitForSelector('#dnLoi:has-text("Sai tên đăng nhập")');
+  });
+  await step('admin đăng nhập bằng số điện thoại', async () => {
+    await pg.fill('input[name=email]', '0912345678'); await pg.fill('input[name=mk]', 'matkhau-admin'); await pg.click('button:has-text("Đăng nhập")');
+    await pg.waitForSelector('nav.ben');
+  });
   await step('thông tin tiệm', async () => {
     await pg.click('nav >> text=Tài khoản, cài đặt'); await pg.waitForSelector('#ttT');
     await pg.fill('#ttM', '0312345678'); await pg.fill('#ttD', '12 Lê Lợi, Q.1'); await pg.click('#luuTT');
@@ -93,13 +108,25 @@ const { chromium } = require('playwright');
   await step('admin gán vai trò', async () => {
     await pg.click('nav >> text=Tài khoản, cài đặt'); await pg.waitForSelector('[data-nv]');
   });
+  await step('admin đặt lại mật khẩu, khóa tài khoản', async () => {
+    await login('han'); await pg.click('nav >> text=Tài khoản, cài đặt'); await pg.waitForSelector('[data-khoa]');
+    pg.once('dialog', (d) => d.accept('matkhau-moi'));
+    await pg.locator('tr', { hasText: 'Chị Lan' }).locator('[data-mk]').click(); await pg.waitForSelector('#thongbao >> text=Đã đặt lại mật khẩu');
+    pg.once('dialog', (d) => d.accept());
+    await pg.locator('tr', { hasText: 'Thợ Minh' }).locator('[data-khoa]').click(); await pg.waitForSelector('#thongbao >> text=Đã khóa tài khoản');
+    await login('minh').then(() => { throw new Error('thợ bị khóa vẫn vào được'); }, () => {});
+    await pg.waitForSelector('#dnLoi:not(:empty)');
+    await login('han'); await pg.click('nav >> text=Tài khoản, cài đặt');
+    pg.once('dialog', (d) => d.accept());
+    await pg.locator('tr', { hasText: 'Thợ Minh' }).locator('[data-khoa]').click(); await pg.waitForSelector('#thongbao >> text=Đã mở khóa');
+  });
   await step('thu ngân: menu', async () => {
-    await login('lan@tiem.vn');
+    await login('0909111000', 'matkhau-moi');
     const m = await pg.locator('nav.ben').innerText();
     if (m.includes('Sổ hộ kinh doanh') || m.includes('Nhập hàng') || !m.includes('Bán tại quầy')) throw new Error(m);
   });
   await step('thợ: chỉ thấy xe của mình', async () => {
-    await login('minh@tiem.vn');
+    await login('minh');
     const n = await pg.locator('.phieu').count(); const m = await pg.locator('nav.ben').innerText();
     if (m.includes('Bán tại quầy') || m.includes('Hóa đơn')) throw new Error(m);
     await pg.click('.tab >> text=Đã giao'); await pg.waitForTimeout(300);

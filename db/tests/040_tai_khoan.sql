@@ -44,3 +44,27 @@ select t.ok((select ten_tiem = 'Tiệm Thanh Tây' and mst = '0312345678' from s
 select t.la('a0000000-0000-0000-0000-000000000003');
 select t.loi($$select public.set_shop_info('{"ten_tiem":"X"}')$$, 'chưa có quyền', 'Thu ngân không sửa thông tin tiệm');
 reset role;
+-- Tên đăng nhập, số điện thoại
+insert into auth.users values ('a0000000-0000-0000-0000-000000000004', 'khoa@tpt.local', '{"full_name":"Khoa"}');
+set role app_user;
+select t.la('a0000000-0000-0000-0000-000000000001');
+select public.admin_setup_staff('a0000000-0000-0000-0000-000000000004', '{"ho_ten":"Anh Khoa","ten_dang_nhap":"Khoa","sdt":"0909 123 456","role":"kho"}');
+select t.ok((select ho_ten = 'Anh Khoa' and ten_dang_nhap = 'khoa' and role = 'kho' and cong_viec = 'kho' from staff where ho_ten = 'Anh Khoa'),
+  'Admin tạo tài khoản: họ tên, tên đăng nhập, vai trò');
+reset role;
+select t.ok(public.email_dang_nhap('KHOA') = 'khoa@tpt.local', 'Đăng nhập bằng tên đăng nhập, không phân biệt hoa thường');
+select t.ok(public.email_dang_nhap('0909123456') = 'khoa@tpt.local', 'Đăng nhập bằng số điện thoại');
+select t.ok(public.email_dang_nhap('khongco') is null, 'Tên đăng nhập không có thì không trả gì');
+set role app_user;
+select t.la('a0000000-0000-0000-0000-000000000001');
+select public.set_staff_active((select id from staff where ten_dang_nhap = 'khoa'), false);
+reset role;
+select t.ok(public.email_dang_nhap('khoa') is null, 'Nhân viên đã nghỉ thì không đăng nhập bằng tên được');
+set role app_user;
+select t.la('a0000000-0000-0000-0000-000000000004');
+select t.ok(app.me() is null, 'Nhân viên đã nghỉ không còn quyền gì');
+select t.la('a0000000-0000-0000-0000-000000000003');
+select t.loi($$select public.admin_setup_staff('a0000000-0000-0000-0000-000000000003', '{"role":"admin"}')$$, 'Chỉ Admin', 'Thu ngân không tự đổi vai trò qua hàm tạo tài khoản');
+select t.la('a0000000-0000-0000-0000-000000000001');
+select t.loi(format($$select public.set_staff_active(%L, false)$$, (select id from staff where email = 'han@tiem.vn')), 'tự khóa', 'Admin không tự khóa mình');
+reset role;

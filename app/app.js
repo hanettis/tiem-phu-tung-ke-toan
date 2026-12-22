@@ -2,7 +2,7 @@
 import * as api from './api.js';
 import { docTien } from '../src/core/doc-so.js';
 
-const PHIEN_BAN = '2.0.0';
+const PHIEN_BAN = '2.1.0';
 const $ = (s, g = document) => g.querySelector(s);
 const $$ = (s, g = document) => [...g.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -70,26 +70,50 @@ window.addEventListener('hashchange', () => {
 });
 
 // ===== đăng nhập =====
-function manDangNhap(loiTruoc) {
+async function manDangNhap(loiTruoc) {
+  let coAdmin = true;
+  try { coAdmin = await api.rpcKhach('co_admin'); } catch { /* mất mạng thì vẫn hiện ô đăng nhập */ }
+  if (!coAdmin) return manKhoiTao();
   $('#app').innerHTML = `<form class="dangnhap" id="fDN">
-    <h1>Tiệm phụ tùng</h1><p class="mo">Đăng nhập bằng tài khoản chủ tiệm đã tạo cho bạn.</p>
-    <label>Email</label><input name="email" type="email" autocomplete="username" required>
+    <h1>Tiệm phụ tùng</h1><p class="mo">Đăng nhập bằng tài khoản Admin của tiệm đã tạo cho bạn.</p>
+    <label>Tên đăng nhập, số điện thoại hoặc email</label><input name="email" autocomplete="username" autocapitalize="none" required>
     <label style="margin-top:10px">Mật khẩu</label><input name="mk" type="password" autocomplete="current-password" required>
     <button class="nut chinh-nut">Đăng nhập</button>
     <p class="loi" id="dnLoi">${esc(loiTruoc || '')}</p>
-    <p class="mo"><a href="#" id="quen">Quên mật khẩu?</a></p></form>`;
+    <p class="mo">Quên mật khẩu: nhờ Admin của tiệm đặt lại. Tài khoản có email thật thì <a href="#" id="quen">gửi thư đặt lại</a>.</p></form>`;
   $('#fDN').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    try { await lam(f.querySelector('button'), () => api.dangNhap(f.email.value.trim(), f.mk.value)); khoiDong(); }
+    try { await lam(f.querySelector('button'), async () => api.dangNhap(await api.emailTu(f.email.value), f.mk.value)); khoiDong(); }
     catch (er) { $('#dnLoi').textContent = er.message; }
   };
   $('#quen').onclick = async (e) => {
     e.preventDefault();
     const email = $('#fDN').email.value.trim();
-    if (!email) { $('#dnLoi').textContent = 'Nhập email trước, rồi bấm Quên mật khẩu'; return; }
+    if (!email.includes('@')) { $('#dnLoi').textContent = 'Nhập email của bạn vào ô trên trước'; return; }
     try { await api.quenMatKhau(email); $('#dnLoi').textContent = ''; bao('Đã gửi thư đặt lại mật khẩu, bạn mở email để làm tiếp'); }
     catch (er) { $('#dnLoi').textContent = er.message; }
+  };
+}
+// Tiệm chưa có ai: tạo tài khoản Admin đầu tiên ngay trên trang
+function manKhoiTao() {
+  $('#app').innerHTML = `<form class="dangnhap" id="fKT">
+    <h1>Bắt đầu dùng phần mềm</h1><p class="mo">Tiệm chưa có tài khoản nào. Tạo tài khoản Admin (toàn quyền) cho bạn trước, sau đó bạn tạo tài khoản cho nhân viên.</p>
+    <label>Họ tên</label><input name="ten" required>
+    <label style="margin-top:10px">Tên đăng nhập</label><input name="tdn" autocapitalize="none" placeholder="ví dụ: han" required>
+    <label style="margin-top:10px">Số điện thoại (để đăng nhập bằng SĐT, không bắt buộc)</label><input name="sdt" inputmode="tel">
+    <label style="margin-top:10px">Mật khẩu (ít nhất 6 ký tự)</label><input name="mk" type="password" minlength="6" autocomplete="new-password" required>
+    <button class="nut chinh-nut">Tạo tài khoản Admin</button><p class="loi" id="ktLoi"></p></form>`;
+  $('#fKT').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await lam(f.querySelector('button'), async () => {
+        const r = await api.ham('tai-khoan', { hanh_dong: 'khoi_tao', ho_ten: f.ten.value.trim(), ten_dang_nhap: f.tdn.value.trim(), sdt: f.sdt.value.trim(), mat_khau: f.mk.value });
+        await api.dangNhap(await api.emailTu(r.ten_dang_nhap), f.mk.value);
+      });
+      khoiDong();
+    } catch (er) { $('#ktLoi').textContent = er.message; }
   };
 }
 function manDatMatKhau(loai) {
@@ -662,12 +686,20 @@ async function vTaiKhoan(el) {
   if (!admin) return;
   const [ds, vt] = await Promise.all([api.rpc('list_accounts'), api.doc('roles', 'select=ma,ten,toan_quyen&order=ten')]);
   const c = S.cai;
-  $('#admin', el).innerHTML = `<div class="the"><b>Nhân viên và vai trò</b>
-      <p class="mo">Thêm người dùng: trên trang Supabase vào Authentication → Users → Add user (nhập email). Người mới hiện ở đây với vai trò "Chờ cấp quyền", bạn chọn vai trò cho họ.</p>
-      <table><tr><th>Họ tên</th><th>Email</th><th>Đăng nhập</th><th>Vai trò</th></tr>
-      ${ds.map((a) => `<tr><td>${esc(a.ho_ten)}${a.nghi_viec ? ' <span class="nhan">Đã nghỉ</span>' : ''}</td><td>${esc(a.email || '')}</td>
-        <td>${a.co_tai_khoan ? '<span class="nhan luc">Có</span>' : '<span class="nhan">Chưa</span>'}</td>
-        <td><select data-nv="${a.staff_id}">${vt.map((r) => `<option value="${esc(r.ma)}" ${r.ma === a.role ? 'selected' : ''}>${esc(r.ten)}</option>`).join('')}</select></td></tr>`).join('')}</table></div>
+  $('#admin', el).innerHTML = `<div class="the"><b>Nhân viên, tài khoản đăng nhập</b>
+      <div class="hang" style="margin-top:8px"><div><label>Họ tên</label><input id="nvTen"></div><div><label>Tên đăng nhập</label><input id="nvTdn" autocapitalize="none" placeholder="vd: lan"></div>
+        <div><label>Số điện thoại</label><input id="nvSdt" inputmode="tel"></div></div>
+      <div class="hang" style="margin-top:8px"><div><label>Mật khẩu ban đầu</label><input id="nvMk" placeholder="ít nhất 6 ký tự"></div>
+        <div><label>Vai trò</label><select id="nvVt">${vt.filter((r) => r.ma !== 'cho_cap_quyen').map((r) => `<option value="${esc(r.ma)}" ${r.ma === 'thungan' ? 'selected' : ''}>${esc(r.ten)}</option>`).join('')}</select></div>
+        <div style="flex:0 0 auto"><button class="nut chinh-nut" id="nvThem">+ Tạo tài khoản</button></div></div>
+      <p class="mo">Nhân viên đăng nhập bằng tên đăng nhập hoặc số điện thoại và mật khẩu bạn đặt. Quên mật khẩu thì bạn đặt lại ở bảng dưới.</p>
+      <table><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>SĐT</th><th>Vai trò</th><th></th></tr>
+      ${ds.map((a) => `<tr style="${a.nghi_viec ? 'opacity:.55' : ''}"><td>${esc(a.ho_ten)}${a.nghi_viec ? ' <span class="nhan do">Đã khóa</span>' : ''}</td>
+        <td>${esc(a.ten_dang_nhap || (a.email && !a.email.endsWith('@tpt.local') ? a.email : ''))}</td><td>${esc(a.sdt || '')}</td>
+        <td><select data-nv="${a.staff_id}" ${a.nghi_viec ? 'disabled' : ''}>${vt.map((r) => `<option value="${esc(r.ma)}" ${r.ma === a.role ? 'selected' : ''}>${esc(r.ten)}</option>`).join('')}</select></td>
+        <td style="white-space:nowrap">${a.auth_user_id ? `<button class="nut nho" data-mk="${a.auth_user_id}" data-ten="${esc(a.ho_ten)}">Đặt lại mật khẩu</button>
+          ${a.staff_id === S.toi.id ? '' : `<button class="nut nho ${a.nghi_viec ? '' : 'do'}" data-khoa="${a.auth_user_id}" data-mo="${a.nghi_viec ? 1 : 0}">${a.nghi_viec ? 'Mở khóa' : 'Khóa'}</button>`}` : ''}</td></tr>`).join('')}</table>
+      <p class="mo">Nên tắt đăng ký tự do trên Supabase (Authentication → Sign In / Providers → tắt "Allow new users to sign up"), vì tài khoản đã tạo ở đây.</p></div>
     <div class="the"><b>Thông tin tiệm in trên hóa đơn</b>
       <div class="hang" style="margin-top:8px"><div><label>Tên tiệm</label><input id="ttT" value="${esc(c.ten_tiem || '')}"></div>
         <div><label>Mã số thuế</label><input id="ttM" value="${esc(c.mst || '')}"></div><div><label>Ký hiệu hóa đơn</label><input id="ttK" value="${esc(c.ky_hieu_hd || '')}"></div></div>
@@ -683,6 +715,22 @@ async function vTaiKhoan(el) {
         <div><label>Dịch vụ: % GTGT</label><input id="g2" value="${c.tl_gtgt_dv}"></div><div><label>Dịch vụ: % TNCN</label><input id="t2" value="${c.tl_tncn_dv}"></div></div>
       <p class="mo">Tỷ lệ mặc định chỉ là mức hay gặp. Nhờ kế toán xác nhận trước khi dùng để kê khai.</p>
       <div style="display:flex;justify-content:flex-end"><button class="nut chinh-nut" id="luuCd">Lưu cài đặt thuế</button></div></div>`;
+  $('#nvThem', el).onclick = (e) => lam(e.target, async () => {
+    const tdn = $('#nvTdn', el).value.trim();
+    if (!$('#nvTen', el).value.trim() || !tdn) { bao('Cần họ tên và tên đăng nhập', true); return; }
+    await api.ham('tai-khoan', { hanh_dong: 'tao', ho_ten: $('#nvTen', el).value.trim(), ten_dang_nhap: tdn, sdt: $('#nvSdt', el).value.trim(),
+      mat_khau: $('#nvMk', el).value, role: $('#nvVt', el).value });
+    bao('Đã tạo tài khoản ' + tdn.toLowerCase()); S.nv = await api.doc('staff', 'select=id,ho_ten,cong_viec,role,nghi_viec&order=ho_ten'); vTaiKhoan(el);
+  });
+  $$('[data-mk]', el).forEach((b) => (b.onclick = () => {
+    const mk = prompt('Mật khẩu mới cho ' + b.dataset.ten + ' (ít nhất 6 ký tự):'); if (!mk) return;
+    lam(b, () => api.ham('tai-khoan', { hanh_dong: 'dat_mat_khau', auth_user_id: b.dataset.mk, mat_khau: mk })).then(() => bao('Đã đặt lại mật khẩu'));
+  }));
+  $$('[data-khoa]', el).forEach((b) => (b.onclick = () => {
+    const mo = b.dataset.mo === '1';
+    if (!mo && !confirm('Khóa tài khoản này? Người đó sẽ không đăng nhập được nữa.')) return;
+    lam(b, () => api.ham('tai-khoan', { hanh_dong: mo ? 'mo_khoa' : 'khoa', auth_user_id: b.dataset.khoa })).then(() => { bao(mo ? 'Đã mở khóa' : 'Đã khóa tài khoản'); vTaiKhoan(el); });
+  }));
   $$('[data-nv]', el).forEach((s) => (s.onchange = () => lam(s, async () => {
     await api.rpc('set_staff_role', { p_staff: s.dataset.nv, p_role: s.value }); bao('Đã đổi vai trò'); S.nv = await api.doc('staff', 'select=id,ho_ten,cong_viec,role,nghi_viec&order=ho_ten');
   }).catch(() => vTaiKhoan(el))));

@@ -9,4 +9,4 @@ node tests/web/server.mjs &                # trang web và đăng nhập giả �
 node tests/web/e2e.cjs                     # đi hết quy trình bằng trình duyệt
 ```
 
-Mở tay: http://localhost:8787/app/?api=local, mật khẩu thử `matkhau123` cho admin@tiem.vn, lan@tiem.vn (thu ngân), minh@tiem.vn (thợ).
+Mở tay: http://localhost:8787/app/?api=local. Cơ sở dữ liệu thử chưa có ai nên trang hiện màn hình tạo Admin đầu tiên; `e2e.cjs` đi từ bước đó.

@@ -13,11 +13,6 @@ X
 for f in "$(dirname "$0")"/../../db/migrations/*.sql; do psql -q -v ON_ERROR_STOP=1 -d tpt_web -f $f >/dev/null 2>/tmp/e || { cat /tmp/e; echo FAIL $f; }; done
 psql -q -d tpt_web -v ON_ERROR_STOP=1 >/dev/null <<'X'
 update shop_settings set che_do_kt='HKD', vat_mac_dinh=0, ten_tiem='Tiệm phụ tùng Thanh Tây';
-insert into auth.users values ('a0000000-0000-0000-0000-000000000001','admin@tiem.vn','{"full_name":"Hân"}'),
- ('a0000000-0000-0000-0000-000000000002','lan@tiem.vn','{"full_name":"Chị Lan"}'),
- ('a0000000-0000-0000-0000-000000000003','minh@tiem.vn','{"full_name":"Thợ Minh"}');
-update staff set role='thungan' where email='lan@tiem.vn';
-update staff set role='tho', cong_viec='tho' where email='minh@tiem.vn';
 insert into parts (id, ma, ten, dvt, nhom, gia_ban, gia_si) values
  ('20000000-0000-0000-0000-000000000001','NHOT-1L','Nhớt Castrol 1 lít','chai','Dầu nhớt',120000,110000),
  ('20000000-0000-0000-0000-000000000002','MP-TR','Má phanh trước','bộ','Phanh',160000,150000),

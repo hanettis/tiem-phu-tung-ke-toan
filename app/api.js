@@ -28,7 +28,8 @@ async function goi(path, { method = 'GET', body, headers = {}, auth = true } = {
 function dichLoi(d) {
   const m = (d && (d.message || d.msg || d.error_description || d.error)) || 'Máy chủ báo lỗi';
   if (/permission denied/i.test(m)) return 'Bạn chưa có quyền làm việc này';
-  if (/Invalid login credentials/i.test(m)) return 'Sai email hoặc mật khẩu';
+  if (/Invalid login credentials/i.test(m)) return 'Sai tên đăng nhập hoặc mật khẩu';
+  if (/banned/i.test(m)) return 'Tài khoản đã bị khóa, hỏi Admin của tiệm';
   if (/Email not confirmed/i.test(m)) return 'Email chưa được xác nhận';
   if (/duplicate key/i.test(m)) return 'Mã này đã có, chọn mã khác';
   return m;
@@ -65,6 +66,18 @@ export function nhanPhienTuLienKet() {
   return h.get('type');   // invite, recovery, signup, magiclink
 }
 
+// Gọi khi chưa đăng nhập (chỉ những hàm máy chủ cho phép khách gọi)
+export const rpcKhach = (ten, thamSo = {}) => goi('/rest/v1/rpc/' + ten, { method: 'POST', body: thamSo, auth: false });
+// Hàm máy chủ (Edge Function), ví dụ tạo tài khoản nhân viên
+export const ham = (ten, body) => goi('/functions/v1/' + ten, { method: 'POST', body, auth: coPhien() });
+// Người dùng gõ tên đăng nhập hoặc số điện thoại: đổi ra email đăng nhập
+export async function emailTu(dangNhap) {
+  const v = dangNhap.trim();
+  if (v.includes('@')) return v.toLowerCase();
+  const e = await rpcKhach('email_dang_nhap', { p: v });
+  if (!e) throw new LoiMayChu('Không có tài khoản với tên đăng nhập hoặc số điện thoại này');
+  return e;
+}
 export const rpc = (ten, thamSo = {}) => goi('/rest/v1/rpc/' + ten, { method: 'POST', body: thamSo });
 export const doc = (bang, q = '') => goi('/rest/v1/' + bang + (q ? '?' + q : ''));
 export const them = (bang, dong) => goi('/rest/v1/' + bang, { method: 'POST', body: dong, headers: { Prefer: 'return=representation' } });

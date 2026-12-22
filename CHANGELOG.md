@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 2.1.0 · 22/12/2026
+- Admin tạo tài khoản nhân viên ngay trong phần mềm: họ tên, tên đăng nhập, số điện thoại, mật khẩu, vai trò. Không cần vào Supabase.
+- Đăng nhập bằng tên đăng nhập, số điện thoại hoặc email.
+- Admin đặt lại mật khẩu, khóa và mở khóa tài khoản nhân viên.
+- Tiệm mới chưa có ai: trang đăng nhập hiện màn hình tạo tài khoản Admin đầu tiên.
+
 ## 2.0.0 · 22/12/2026 · bản chạy thật (thư mục `app/`)
 - Trang web mới ở `/app/`, dữ liệu lưu trên máy chủ Supabase, nhiều máy dùng chung.
 - Đăng nhập bằng email và mật khẩu, quên mật khẩu, nhận lời mời qua email. Menu theo vai trò, máy chủ kiểm tra quyền.
