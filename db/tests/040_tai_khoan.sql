@@ -37,3 +37,10 @@ select t.la('a0000000-0000-0000-0000-000000000003');
 select t.loi(format($$select public.set_staff_role(%L, 'admin')$$, (select id from staff where email = 'lan@tiem.vn')),
   'Chỉ Admin', 'Thu ngân không tự nâng mình lên Admin được');
 reset role;
+set role app_user;
+select t.la('a0000000-0000-0000-0000-000000000001');
+select public.set_shop_info('{"ten_tiem":"Tiệm Thanh Tây","mst":"0312345678","dia_chi":"12 Lê Lợi"}');
+select t.ok((select ten_tiem = 'Tiệm Thanh Tây' and mst = '0312345678' from shop_settings), 'Admin sửa được tên tiệm, mã số thuế in trên hóa đơn');
+select t.la('a0000000-0000-0000-0000-000000000003');
+select t.loi($$select public.set_shop_info('{"ten_tiem":"X"}')$$, 'chưa có quyền', 'Thu ngân không sửa thông tin tiệm');
+reset role;

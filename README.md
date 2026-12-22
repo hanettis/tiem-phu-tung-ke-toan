@@ -22,3 +22,9 @@
 
 Nhánh `ban-that` có phần cơ sở dữ liệu PostgreSQL, hàm máy chủ, phân quyền và bộ kiểm tra tự động. Xem [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md).
 Bản demo `index.html` vẫn giữ nguyên.
+
+
+## Bản chạy thật
+
+- Trang web: `app/` (mở ở https://hanettis.github.io/tiem-phu-tung-ke-toan/app/). Đăng nhập bằng tài khoản do Admin tạo trên Supabase.
+- Máy chủ: Supabase, cơ sở dữ liệu trong `db/migrations`. Kiểm tra: `./db/test.sh`, chạy thử trang web: `tests/web/README.md`.

@@ -1,5 +1,16 @@
 # Lịch sử phiên bản
 
+## 2.0.0 · 22/12/2026 · bản chạy thật (thư mục `app/`)
+- Trang web mới ở `/app/`, dữ liệu lưu trên máy chủ Supabase, nhiều máy dùng chung.
+- Đăng nhập bằng email và mật khẩu, quên mật khẩu, nhận lời mời qua email. Menu theo vai trò, máy chủ kiểm tra quyền.
+- Xưởng: tiếp nhận xe, báo giá, khách xác nhận từng dòng, giao thợ, phát sinh chờ khách đồng ý, kiểm tra chất lượng, thu tiền, hóa đơn, giao xe.
+- Sửa nhanh, bán tại quầy (giá lẻ, giá sỉ), nhập hàng (thêm nhà cung cấp mới ngay trên phiếu).
+- Hóa đơn bán hàng cho hộ kinh doanh, sổ hóa đơn theo tháng, tải bảng kê.
+- Danh mục phụ tùng và dịch vụ, dịch vụ kèm vật tư.
+- Sổ hộ kinh doanh S2a đến S2e theo Thông tư 152/2025.
+- Admin: gán vai trò cho người dùng, thông tin tiệm in trên hóa đơn, chế độ kế toán và tỷ lệ thuế.
+- Bản demo ở trang gốc vẫn giữ nguyên.
+
 ## 1.4.0 · 21/12/2026
 - Menu bên trái chia nhóm: Bán hàng dịch vụ, Kho hàng hóa, Kế toán, Nhân sự, Hệ thống.
 - Đăng nhập bằng tên và mã PIN. Đầu trang hiện người đang dùng, có nút Đổi người.
