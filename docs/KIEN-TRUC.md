@@ -64,11 +64,12 @@ Số liệu kiểm tra ở `tests/core` và `db/tests` là một, để chắc c
 
 1. **Xong:** cơ sở dữ liệu, hàm nghiệp vụ chính, phân quyền, bộ kiểm tra. Tách phần tính tiền, ghi sổ ra `src/core`.
 2. **Xong:** lương, tạm ứng, chốt ca, kiểm kê, trả hàng nhà cung cấp, bảo hành 0 đồng, thu nợ khách, báo cáo tài chính bằng SQL.
-3. **Khi chọn xong nơi đặt máy chủ:** tạo dự án, chạy `db/apply.sh`, tạo tài khoản nhân viên, nối giao diện vào API thay cho lưu trên trình duyệt, chuyển dữ liệu từ file sao lưu của bản demo.
-4. **Chạy song song** vài ngày, đối chiếu sổ rồi dùng chính thức.
-5. **Hóa đơn điện tử:** nối nhà cung cấp hóa đơn điện tử; bảng `invoices` đã có cột `ma_cqt` để lưu mã của cơ quan thuế.
+3. **Xong:** máy chủ Supabase ở Singapore (dự án `tiem-phu-tung`), đã chạy migration 001 đến 010. Chế độ hộ kinh doanh (`010_ho_kinh_doanh.sql`): hóa đơn bán hàng không thuế GTGT, giá mua gồm thuế, sổ S2a đến S2e (`hkd_doanh_thu`, `hkd_thue_ty_le`, `hkd_chi_phi`, `hkd_kho`, `hkd_tien`).
+4. **Tiếp theo:** tạo tài khoản nhân viên, nối giao diện vào API thay cho lưu trên trình duyệt, chuyển dữ liệu từ file sao lưu của bản demo.
+5. **Chạy song song** vài ngày, đối chiếu sổ rồi dùng chính thức.
+6. **Hóa đơn điện tử:** nối nhà cung cấp hóa đơn điện tử; bảng `invoices` đã có cột `ma_cqt` để lưu mã của cơ quan thuế.
 
 ## Cần người thật xác nhận
 
-- Loại hình của tiệm (công ty theo Thông tư 133 hay hộ kinh doanh) để chọn đúng sổ sách. Cài đặt nằm ở `shop_settings.che_do_kt`.
+- Tiệm là hộ kinh doanh (chủ tiệm xác nhận 22/12/2026), đang dùng `che_do_kt = 'HKD'`. Kế toán cần xác nhận nhóm hộ kinh doanh, cách nộp thuế (`phuong_phap_thue`) và tỷ lệ thuế cho phụ tùng, dịch vụ sửa chữa (mặc định 1% / 0,5% và 5% / 2%, chỉ là mức hay gặp).
 - Kế toán soát lại hệ thống tài khoản và các bút toán mẫu trong `005_nghiep_vu.sql`.
