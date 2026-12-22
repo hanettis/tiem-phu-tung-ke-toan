@@ -68,3 +68,8 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--nen)}
 .hoadon h2{text-align:center;margin:12px 0 2px;letter-spacing:.5px}
 .hoadon .giua{text-align:center}
 @media print{.ben,.khong-in,#thongbao{display:none!important}.khung{display:block}.chinh{padding:0}.hoadon,.the{border:0}body{background:#fff}}
+.ds-muc{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.muc-cd{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--the);border:1px solid var(--vien);border-radius:12px;padding:16px;cursor:pointer;color:inherit}
+.muc-cd:hover,.muc-cd:focus-visible{border-color:var(--xanh);background:var(--xanh-nhat)}
+.muc-cd b{font-size:16px;color:var(--xanh)}.muc-cd span{color:var(--mo);font-size:13px}
+#veCd{display:inline-block;margin-bottom:6px;color:var(--xanh);text-decoration:none}

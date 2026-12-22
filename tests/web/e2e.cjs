@@ -11,6 +11,7 @@ const { chromium } = require('playwright');
     await pg.fill('input[name=email]', email); await pg.fill('input[name=mk]', mk || (email === 'han' ? 'matkhau-admin' : 'matkhau123')); await pg.click('button:has-text("Đăng nhập")');
     await pg.waitForSelector('nav.ben', { timeout: 5000 });
   };
+  const moCd = async (muc) => { await pg.click('nav >> text=Tài khoản, cài đặt'); await pg.waitForSelector('.muc-cd'); await pg.click(`.muc-cd:has-text("${muc}")`); };
   const pick = async (scope, text, choose) => { const i = pg.locator(scope + ' .goiy input').first(); await i.fill(text); await pg.waitForTimeout(150); await pg.locator(scope + ' .goiy li', { hasText: choose }).first().click(); };
 
   await step('tạo Admin đầu tiên trên trang', async () => {
@@ -19,7 +20,7 @@ const { chromium } = require('playwright');
     await pg.fill('#fKT [name=mk]', 'matkhau-admin'); await pg.click('#fKT button'); await pg.waitForSelector('nav.ben >> text=Admin');
   });
   await step('admin tạo tài khoản thu ngân, thợ', async () => {
-    await pg.click('nav >> text=Tài khoản, cài đặt'); await pg.waitForSelector('#nvThem');
+    await moCd('Nhân viên, tài khoản'); await pg.waitForSelector('#nvThem');
     for (const [ten, tdn, sdt, vt] of [['Chị Lan', 'lan', '0909111000', 'thungan'], ['Thợ Minh', 'minh', '', 'tho']]) {
       await pg.fill('#nvTen', ten); await pg.fill('#nvTdn', tdn); await pg.fill('#nvSdt', sdt); await pg.fill('#nvMk', 'matkhau123');
       await pg.selectOption('#nvVt', vt); await pg.click('#nvThem'); await pg.waitForSelector(`td:has-text("${ten}")`);
@@ -35,9 +36,22 @@ const { chromium } = require('playwright');
     await pg.waitForSelector('nav.ben');
   });
   await step('thông tin tiệm', async () => {
-    await pg.click('nav >> text=Tài khoản, cài đặt'); await pg.waitForSelector('#ttT');
+    await moCd('Thông tin tiệm'); await pg.waitForSelector('#ttT');
     await pg.fill('#ttM', '0312345678'); await pg.fill('#ttD', '12 Lê Lợi, Q.1'); await pg.click('#luuTT');
     await pg.waitForSelector('#thongbao >> text=Đã lưu thông tin tiệm');
+  });
+  await step('số dư đầu kỳ: dán từ Excel, lưu', async () => {
+    await moCd('Số dư đầu kỳ'); await pg.waitForSelector('#dkLuu');
+    if (await pg.locator('input[data-k="ma"]').count() !== 3) throw new Error('chưa hiện 3 dòng tồn có sẵn');
+    if ((await pg.inputValue('#dkTm')) !== '5.000.000') throw new Error('tiền mặt đầu kỳ ' + await pg.inputValue('#dkTm'));
+    await pg.click('#dkDan'); await pg.fill('#dkTxt', 'Mã\tTên\tĐVT\tNhóm\tGiá bán\tSL\tGiá vốn\nLOC-GIO\tLọc gió\tcái\tLọc\t90.000\t5\t60.000\nNHOT-1L\tNhớt Castrol 1 lít\tchai\tDầu nhớt\t120000\t20\t80000');
+    await pg.click('#dkNhan');
+    if (await pg.locator('input[data-k="ma"]').count() !== 4) throw new Error('dán xong phải có 4 dòng');
+    await pg.fill('#dkNh', '2000000');
+    const tong = await pg.locator('#dkTong').innerText(); if (tong !== '3.050.000') throw new Error('tổng kho ' + tong);
+    pg.once('dialog', (d) => d.accept()); await pg.click('#dkLuu');
+    await pg.waitForSelector('#thongbao >> text=thêm 1 hàng mới');
+    await pg.click('nav >> text=Hàng hóa, dịch vụ'); await pg.waitForSelector('td:has-text("Lọc gió")');
   });
   await step('tiếp nhận xe', async () => {
     await pg.click('nav >> text=Xưởng sửa chữa'); await pg.click('#tiepNhan');
@@ -105,18 +119,23 @@ const { chromium } = require('playwright');
     await pg.click('nav >> text=Hóa đơn'); await pg.waitForSelector('text=Số hóa đơn:');
     const s = await pg.locator('.the').innerText(); if (!s.includes('Số hóa đơn: 3')) throw new Error(s.slice(0, 100));
   });
+  await step('số dư đầu kỳ khóa sau khi bán hàng', async () => {
+    await moCd('Số dư đầu kỳ'); await pg.waitForSelector('text=số đầu kỳ đã khóa');
+    if (await pg.locator('#dkLuu').count()) throw new Error('vẫn còn nút lưu');
+    await pg.waitForSelector('text=2.000.000');
+  });
   await step('admin gán vai trò', async () => {
-    await pg.click('nav >> text=Tài khoản, cài đặt'); await pg.waitForSelector('[data-nv]');
+    await moCd('Nhân viên, tài khoản'); await pg.waitForSelector('[data-nv]');
   });
   await step('admin đặt lại mật khẩu, khóa tài khoản', async () => {
-    await login('han'); await pg.click('nav >> text=Tài khoản, cài đặt'); await pg.waitForSelector('[data-khoa]');
+    await login('han'); await moCd('Nhân viên, tài khoản'); await pg.waitForSelector('[data-khoa]');
     pg.once('dialog', (d) => d.accept('matkhau-moi'));
     await pg.locator('tr', { hasText: 'Chị Lan' }).locator('[data-mk]').click(); await pg.waitForSelector('#thongbao >> text=Đã đặt lại mật khẩu');
     pg.once('dialog', (d) => d.accept());
     await pg.locator('tr', { hasText: 'Thợ Minh' }).locator('[data-khoa]').click(); await pg.waitForSelector('#thongbao >> text=Đã khóa tài khoản');
     await login('minh').then(() => { throw new Error('thợ bị khóa vẫn vào được'); }, () => {});
     await pg.waitForSelector('#dnLoi:not(:empty)');
-    await login('han'); await pg.click('nav >> text=Tài khoản, cài đặt');
+    await login('han'); await moCd('Nhân viên, tài khoản');
     pg.once('dialog', (d) => d.accept());
     await pg.locator('tr', { hasText: 'Thợ Minh' }).locator('[data-khoa]').click(); await pg.waitForSelector('#thongbao >> text=Đã mở khóa');
   });

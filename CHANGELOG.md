@@ -1,5 +1,10 @@
 # Lịch sử phiên bản
 
+## 2.2.0 · 22/12/2026
+- Sửa lỗi "UPDATE requires a WHERE clause" khi lưu thông tin tiệm và cài đặt thuế trên Supabase.
+- Mục Tài khoản, cài đặt thành danh sách chức năng, bấm vào từng mục mới mở ra.
+- Mới: Số dư đầu kỳ (tồn kho, tiền mặt, ngân hàng), nhập tay hoặc dán từ Excel. Hàng chưa có tự thêm vào danh mục. Khóa khi tiệm đã bắt đầu bán, nhập hàng.
+
 ## 2.1.0 · 22/12/2026
 - Admin tạo tài khoản nhân viên ngay trong phần mềm: họ tên, tên đăng nhập, số điện thoại, mật khẩu, vai trò. Không cần vào Supabase.
 - Đăng nhập bằng tên đăng nhập, số điện thoại hoặc email.

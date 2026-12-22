@@ -2,7 +2,7 @@
 import * as api from './api.js';
 import { docTien } from '../src/core/doc-so.js';
 
-const PHIEN_BAN = '2.1.0';
+const PHIEN_BAN = '2.2.0';
 const $ = (s, g = document) => g.querySelector(s);
 const $$ = (s, g = document) => [...g.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -155,6 +155,9 @@ function ve() {
         <a href="#" id="dx">Đăng xuất</a><br><span>Phiên bản ${PHIEN_BAN}</span></div></nav>
     <main class="chinh" id="chinh"></main></div>`;
   $('#dx').onclick = async (e) => { e.preventDefault(); await api.dangXuat(); location.hash = ''; location.reload(); };
+  // Bấm vào menu Tài khoản, cài đặt thì luôn về danh sách chức năng
+  const cd = $('nav.ben a[href="#taikhoan"]');
+  if (cd) cd.onclick = () => { sessionStorage.removeItem('tpt-cd'); if (S.trang === 'taikhoan') ve(); };
   const fn = { xuong: vXuong, ban: vBan, nhap: vNhap, hoadon: vHoaDon, danhmuc: vDanhMuc, so: vSo, taikhoan: vTaiKhoan }[S.trang];
   fn($('#chinh')).catch((e) => { $('#chinh').innerHTML = `<p class="loi">${esc(e.message)}</p>`; });
 }
@@ -671,22 +674,123 @@ async function vSo(el) {
   }
 }
 
-// ===== TÀI KHOẢN, CÀI ĐẶT =====
-async function vTaiKhoan(el) {
-  const admin = S.toi.toan_quyen;
-  el.innerHTML = `<h2>Tài khoản, cài đặt</h2>
-    <div class="the"><b>Tài khoản của bạn</b><p>${esc(S.toi.ho_ten)} · ${esc(S.toi.ten_vai_tro)}</p>
-      <div class="hang"><div><label>Mật khẩu mới</label><input type="password" id="mk" minlength="8" autocomplete="new-password"></div>
-      <div style="flex:0 0 auto"><button class="nut" id="doiMk">Đổi mật khẩu</button></div></div></div>
-    <div id="admin"></div>`;
-  $('#doiMk', el).onclick = (e) => lam(e.target, async () => {
-    if ($('#mk', el).value.length < 8) { bao('Mật khẩu cần ít nhất 8 ký tự', true); return; }
-    await api.doiMatKhau($('#mk', el).value); $('#mk', el).value = ''; bao('Đã đổi mật khẩu');
+// ===== SỐ DƯ ĐẦU KỲ (chỉ Admin, chủ tiệm) =====
+// Cột khi dán từ Excel: Mã, Tên, ĐVT, Nhóm, Giá bán, Số lượng, Giá vốn một đơn vị
+const COT_DK = [['ma', 'Mã'], ['ten', 'Tên hàng'], ['dvt', 'ĐVT'], ['nhom', 'Nhóm'], ['gia_ban', 'Giá bán'], ['sl', 'Số lượng'], ['gia_von', 'Giá vốn/đv']];
+const SO_DK = ['gia_ban', 'sl', 'gia_von'];
+async function vDauKy(el) {
+  const st = await api.rpc('opening_status');
+  if (st.da_bat_dau) {
+    const tk = st.lines.reduce((s, l) => s + Math.round(l.sl * l.gia_von), 0);
+    el.innerHTML = `<div class="the"><p>Tiệm đã bắt đầu ghi sổ nên số đầu kỳ đã khóa. Muốn chỉnh tồn kho thì dùng kiểm kê.</p>
+      <p>Ngày đầu kỳ: <b>${ngay(st.ngay)}</b> · Tiền mặt: <b>${tien(st.tien_mat)}</b> đ · Ngân hàng: <b>${tien(st.ngan_hang)}</b> đ · Hàng tồn: <b>${st.lines.length}</b> mặt hàng, <b>${tien(tk)}</b> đ</p></div>`;
+    return;
+  }
+  const dong = st.lines.map((l) => ({ ma: l.ma, ten: l.ten, dvt: l.dvt, nhom: l.nhom || '', gia_ban: l.gia_ban, sl: Number(l.sl), gia_von: l.gia_von }));
+  el.innerHTML = `<div class="the"><p class="mo">Nhập số tiền và hàng tồn thực tế của tiệm vào ngày bắt đầu dùng phần mềm. Lưu lại là thay toàn bộ số cũ,
+      nên nhập sai cứ sửa rồi lưu lại. Khi tiệm đã bán, nhập hàng hay sửa xe trên phần mềm thì số đầu kỳ sẽ khóa.</p>
+      <div class="hang"><div><label>Ngày đầu kỳ</label><input type="date" id="dkNgay" value="${st.ngay || homNay()}" max="${homNay()}"></div>
+        <div><label>Tiền mặt trong két</label><input id="dkTm" inputmode="numeric" value="${st.tien_mat ? tien(st.tien_mat) : ''}"></div>
+        <div><label>Tiền trong tài khoản ngân hàng</label><input id="dkNh" inputmode="numeric" value="${st.ngan_hang ? tien(st.ngan_hang) : ''}"></div></div></div>
+    <div class="the"><div class="hang khong-in" style="margin-bottom:10px">
+        <div style="flex:0 0 auto"><button class="nut" id="dkThem">+ Thêm dòng</button></div>
+        <div style="flex:0 0 auto"><button class="nut" id="dkDm">Lấy danh mục hàng đang có</button></div>
+        <div style="flex:0 0 auto"><button class="nut" id="dkDan">Dán từ Excel</button></div></div>
+      <div id="dkBang" style="overflow-x:auto"></div>
+      <p class="tong" style="text-align:right">Giá trị hàng tồn: <span id="dkTong">0</span> đ</p>
+      <div style="display:flex;justify-content:flex-end"><button class="nut chinh-nut" id="dkLuu">Lưu số dư đầu kỳ</button></div></div>`;
+  const tinh = () => { $('#dkTong', el).textContent = tien(dong.reduce((s, d) => s + Math.round((Number(d.sl) || 0) * (Number(d.gia_von) || 0)), 0)); };
+  const ve = () => {
+    $('#dkBang', el).innerHTML = dong.length ? `<table><tr>${COT_DK.map(([k, t]) => `<th class="${SO_DK.includes(k) ? 'so' : ''}">${t}</th>`).join('')}<th class="so">Thành tiền</th><th></th></tr>
+      ${dong.map((d, i) => `<tr>${COT_DK.map(([k]) => `<td><input data-i="${i}" data-k="${k}" value="${esc(SO_DK.includes(k) ? (d[k] ? (k === 'sl' ? d[k] : tien(d[k])) : '') : d[k] ?? '')}"
+          ${SO_DK.includes(k) ? 'inputmode="decimal" style="text-align:right;min-width:80px"' : `style="min-width:${k === 'ten' ? 180 : 70}px"`}></td>`).join('')}
+        <td class="so" data-tt="${i}">${tien(Math.round(d.sl * d.gia_von))}</td><td><button class="nut" data-xoa="${i}" title="Bỏ dòng">×</button></td></tr>`).join('')}</table>`
+      : '<p class="mo">Chưa có hàng tồn. Bấm "Lấy danh mục hàng đang có", thêm từng dòng, hoặc dán từ Excel.</p>';
+    $$('input[data-i]', el).forEach((o) => (o.oninput = () => {
+      const d = dong[o.dataset.i], k = o.dataset.k;
+      d[k] = k === 'sl' ? Number(o.value.replace(',', '.')) || 0 : SO_DK.includes(k) ? so(o.value) : o.value;
+      $(`[data-tt="${o.dataset.i}"]`, el).textContent = tien(Math.round(d.sl * d.gia_von)); tinh();
+    }));
+    $$('[data-xoa]', el).forEach((b) => (b.onclick = () => { dong.splice(b.dataset.xoa, 1); ve(); }));
+    tinh();
+  };
+  ve();
+  $('#dkThem', el).onclick = () => { dong.push({ ma: '', ten: '', dvt: 'cái', nhom: '', gia_ban: 0, sl: 0, gia_von: 0 }); ve(); $$('input[data-k="ma"]', el).pop()?.focus(); };
+  $('#dkDm', el).onclick = () => {
+    const co_ = new Set(dong.map((d) => d.ma.toLowerCase()));
+    S.hang.filter((h) => !h.ngung_ban && !co_.has(h.ma.toLowerCase())).forEach((h) => dong.push({ ma: h.ma, ten: h.ten, dvt: h.dvt, nhom: h.nhom || '', gia_ban: h.gia_ban, sl: 0, gia_von: 0 }));
+    ve();
+  };
+  $('#dkDan', el).onclick = () => {
+    const h = hop('Dán từ Excel', `<p class="mo">Trong Excel, chọn các cột theo đúng thứ tự: <b>Mã, Tên, ĐVT, Nhóm, Giá bán, Số lượng, Giá vốn</b>, bấm Ctrl+C rồi dán vào đây.
+      Dòng tiêu đề (nếu có) sẽ tự bỏ qua. Mã đã có trong bảng thì được thay bằng số mới.</p>
+      <textarea id="dkTxt" rows="10" style="width:100%"></textarea>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="nut" data-dong>Đóng</button><button class="nut chinh-nut" id="dkNhan">Thêm vào bảng</button></div>`);
+    $('#dkTxt', h.el).focus();
+    $('#dkNhan', h.el).onclick = () => {
+      let n = 0;
+      for (const hang of $('#dkTxt', h.el).value.split(/\r?\n/)) {
+        const c = hang.split('\t').map((x) => x.trim());
+        if (!c[0] || /^mã/i.test(c[0])) continue;
+        const d = { ma: c[0], ten: c[1] || '', dvt: c[2] || 'cái', nhom: c[3] || '', gia_ban: so(c[4]), sl: Number(String(c[5] || '').replace(/\./g, '').replace(',', '.')) || 0, gia_von: so(c[6]) };
+        const cu = dong.findIndex((x) => x.ma.toLowerCase() === d.ma.toLowerCase());
+        if (cu >= 0) dong[cu] = d; else dong.push(d);
+        n++;
+      }
+      h.dong(); ve(); bao(`Đã thêm ${n} dòng`);
+    };
+  };
+  $('#dkLuu', el).onclick = (e) => lam(e.target, async () => {
+    const ds = dong.filter((d) => d.ma.trim() || d.ten.trim());
+    const thieu = ds.find((d) => !d.ma.trim());
+    if (thieu) { bao(`Dòng "${thieu.ten}" chưa có mã hàng`, true); return; }
+    const tm = so($('#dkTm', el).value), nh = so($('#dkNh', el).value);
+    const tk = ds.reduce((s, d) => s + Math.round(d.sl * d.gia_von), 0);
+    if (!confirm(`Lưu số dư đầu kỳ ngày ${ngay($('#dkNgay', el).value)}?\nTiền mặt ${tien(tm)} đ, ngân hàng ${tien(nh)} đ, hàng tồn ${tien(tk)} đ.`)) return;
+    const kq = await api.rpc('set_opening_balances', { p: { ngay: $('#dkNgay', el).value, tien_mat: tm, ngan_hang: nh,
+      lines: ds.map((d) => ({ ma: d.ma.trim(), ten: d.ten.trim(), dvt: d.dvt.trim(), nhom: d.nhom.trim(), gia_ban: d.gia_ban, sl: d.sl, gia_von: d.gia_von })) } });
+    bao(`Đã lưu: ${kq.mat_hang} mặt hàng tồn kho${kq.hang_moi ? `, thêm ${kq.hang_moi} hàng mới vào danh mục` : ''}`);
+    S.hang = await api.doc('parts', 'select=id,ma,ten,dvt,nhom,gia_ban,gia_si,ton,ngung_ban&order=ten');
+    vDauKy(el);
   });
-  if (!admin) return;
-  const [ds, vt] = await Promise.all([api.rpc('list_accounts'), api.doc('roles', 'select=ma,ten,toan_quyen&order=ten')]);
+}
+
+// ===== TÀI KHOẢN, CÀI ĐẶT =====
+// Mục Tài khoản, cài đặt: danh sách chức năng, bấm vào từng mục mới mở ra
+const MUC_CD = [
+  ['toi', 'Tài khoản của tôi', 'Đổi mật khẩu đăng nhập', false],
+  ['nhanvien', 'Nhân viên, tài khoản', 'Tạo tài khoản, đổi vai trò, đặt lại mật khẩu, khóa tài khoản', true],
+  ['tiem', 'Thông tin tiệm', 'Tên tiệm, mã số thuế, địa chỉ, ký hiệu hóa đơn, cho ghi nợ', true],
+  ['thue', 'Thuế, chế độ kế toán', 'Hộ kinh doanh hay doanh nghiệp, tỷ lệ thuế', true],
+  ['dauky', 'Số dư đầu kỳ', 'Tồn kho, tiền mặt, ngân hàng khi bắt đầu dùng phần mềm', true],
+];
+async function vTaiKhoan(goc) {
+  const muc = MUC_CD.filter((m) => !m[3] || S.toi.toan_quyen);
+  const m = muc.find((x) => x[0] === sessionStorage.getItem('tpt-cd'));
+  if (!m) {
+    goc.innerHTML = `<h2>Tài khoản, cài đặt</h2><div class="ds-muc">${muc.map(([k, t, mo]) =>
+      `<button class="muc-cd" data-cd="${k}"><b>${t}</b><span>${mo}</span></button>`).join('')}</div>`;
+    $$('[data-cd]', goc).forEach((b) => (b.onclick = () => { sessionStorage.setItem('tpt-cd', b.dataset.cd); vTaiKhoan(goc); }));
+    return;
+  }
+  goc.innerHTML = `<div class="khong-in"><a href="#taikhoan" id="veCd">← Tài khoản, cài đặt</a></div><h2>${m[1]}</h2><div id="cdNd"></div>`;
+  $('#veCd', goc).onclick = (e) => { e.preventDefault(); sessionStorage.removeItem('tpt-cd'); vTaiKhoan(goc); };
+  const el = $('#cdNd', goc);
+  if (m[0] === 'dauky') return vDauKy(el);
+  if (m[0] === 'toi') {
+    el.innerHTML = `<div class="the"><p>${esc(S.toi.ho_ten)} · ${esc(S.toi.ten_vai_tro)}</p>
+      <div class="hang"><div><label>Mật khẩu mới</label><input type="password" id="mk" minlength="8" autocomplete="new-password"></div>
+      <div style="flex:0 0 auto"><button class="nut" id="doiMk">Đổi mật khẩu</button></div></div></div>`;
+    $('#doiMk', el).onclick = (e) => lam(e.target, async () => {
+      if ($('#mk', el).value.length < 8) { bao('Mật khẩu cần ít nhất 8 ký tự', true); return; }
+      await api.doiMatKhau($('#mk', el).value); $('#mk', el).value = ''; bao('Đã đổi mật khẩu');
+    });
+    return;
+  }
   const c = S.cai;
-  $('#admin', el).innerHTML = `<div class="the"><b>Nhân viên, tài khoản đăng nhập</b>
+  if (m[0] === 'nhanvien') {
+    const [ds, vt] = await Promise.all([api.rpc('list_accounts'), api.doc('roles', 'select=ma,ten,toan_quyen&order=ten')]);
+    el.innerHTML = `<div class="the"><b>Tạo tài khoản mới</b>
       <div class="hang" style="margin-top:8px"><div><label>Họ tên</label><input id="nvTen"></div><div><label>Tên đăng nhập</label><input id="nvTdn" autocapitalize="none" placeholder="vd: lan"></div>
         <div><label>Số điện thoại</label><input id="nvSdt" inputmode="tel"></div></div>
       <div class="hang" style="margin-top:8px"><div><label>Mật khẩu ban đầu</label><input id="nvMk" placeholder="ít nhất 6 ký tự"></div>
@@ -699,28 +803,13 @@ async function vTaiKhoan(el) {
         <td><select data-nv="${a.staff_id}" ${a.nghi_viec ? 'disabled' : ''}>${vt.map((r) => `<option value="${esc(r.ma)}" ${r.ma === a.role ? 'selected' : ''}>${esc(r.ten)}</option>`).join('')}</select></td>
         <td style="white-space:nowrap">${a.auth_user_id ? `<button class="nut nho" data-mk="${a.auth_user_id}" data-ten="${esc(a.ho_ten)}">Đặt lại mật khẩu</button>
           ${a.staff_id === S.toi.id ? '' : `<button class="nut nho ${a.nghi_viec ? '' : 'do'}" data-khoa="${a.auth_user_id}" data-mo="${a.nghi_viec ? 1 : 0}">${a.nghi_viec ? 'Mở khóa' : 'Khóa'}</button>`}` : ''}</td></tr>`).join('')}</table>
-      <p class="mo">Nên tắt đăng ký tự do trên Supabase (Authentication → Sign In / Providers → tắt "Allow new users to sign up"), vì tài khoản đã tạo ở đây.</p></div>
-    <div class="the"><b>Thông tin tiệm in trên hóa đơn</b>
-      <div class="hang" style="margin-top:8px"><div><label>Tên tiệm</label><input id="ttT" value="${esc(c.ten_tiem || '')}"></div>
-        <div><label>Mã số thuế</label><input id="ttM" value="${esc(c.mst || '')}"></div><div><label>Ký hiệu hóa đơn</label><input id="ttK" value="${esc(c.ky_hieu_hd || '')}"></div></div>
-      <div class="hang" style="margin-top:8px"><div style="flex-basis:400px"><label>Địa chỉ</label><input id="ttD" value="${esc(c.dia_chi || '')}"></div>
-        <div style="flex:0 0 auto"><label style="display:inline"><input type="checkbox" id="ttN" ${c.cho_no ? 'checked' : ''} style="width:auto"> Cho khách ghi nợ</label></div></div>
-      <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="nut chinh-nut" id="luuTT">Lưu thông tin tiệm</button></div></div>
-    <div class="the"><b>Chế độ kế toán và thuế</b>
-      <div class="hang" style="margin-top:8px"><div><label>Chế độ</label><select id="cd"><option value="HKD" ${c.che_do_kt === 'HKD' ? 'selected' : ''}>Hộ kinh doanh (Thông tư 152/2025)</option>
-        <option value="TT133" ${c.che_do_kt === 'TT133' ? 'selected' : ''}>Doanh nghiệp (Thông tư 133)</option></select></div>
-        <div><label>Cách nộp thuế</label><select id="pp"><option value="ty_le" ${c.phuong_phap_thue === 'ty_le' ? 'selected' : ''}>Theo tỷ lệ trên doanh thu</option>
-          <option value="thu_nhap" ${c.phuong_phap_thue === 'thu_nhap' ? 'selected' : ''}>Trên thu nhập tính thuế</option><option value="mien" ${c.phuong_phap_thue === 'mien' ? 'selected' : ''}>Không phải nộp</option></select></div></div>
-      <div class="hang" style="margin-top:8px"><div><label>Phụ tùng: % GTGT</label><input id="g1" value="${c.tl_gtgt_hang}"></div><div><label>Phụ tùng: % TNCN</label><input id="t1" value="${c.tl_tncn_hang}"></div>
-        <div><label>Dịch vụ: % GTGT</label><input id="g2" value="${c.tl_gtgt_dv}"></div><div><label>Dịch vụ: % TNCN</label><input id="t2" value="${c.tl_tncn_dv}"></div></div>
-      <p class="mo">Tỷ lệ mặc định chỉ là mức hay gặp. Nhờ kế toán xác nhận trước khi dùng để kê khai.</p>
-      <div style="display:flex;justify-content:flex-end"><button class="nut chinh-nut" id="luuCd">Lưu cài đặt thuế</button></div></div>`;
+      <p class="mo">Nên tắt đăng ký tự do trên Supabase (Authentication → Sign In / Providers → tắt "Allow new users to sign up"), vì tài khoản đã tạo ở đây.</p></div>`;
   $('#nvThem', el).onclick = (e) => lam(e.target, async () => {
     const tdn = $('#nvTdn', el).value.trim();
     if (!$('#nvTen', el).value.trim() || !tdn) { bao('Cần họ tên và tên đăng nhập', true); return; }
     await api.ham('tai-khoan', { hanh_dong: 'tao', ho_ten: $('#nvTen', el).value.trim(), ten_dang_nhap: tdn, sdt: $('#nvSdt', el).value.trim(),
       mat_khau: $('#nvMk', el).value, role: $('#nvVt', el).value });
-    bao('Đã tạo tài khoản ' + tdn.toLowerCase()); S.nv = await api.doc('staff', 'select=id,ho_ten,cong_viec,role,nghi_viec&order=ho_ten'); vTaiKhoan(el);
+    bao('Đã tạo tài khoản ' + tdn.toLowerCase()); S.nv = await api.doc('staff', 'select=id,ho_ten,cong_viec,role,nghi_viec&order=ho_ten'); vTaiKhoan(goc);
   });
   $$('[data-mk]', el).forEach((b) => (b.onclick = () => {
     const mk = prompt('Mật khẩu mới cho ' + b.dataset.ten + ' (ít nhất 6 ký tự):'); if (!mk) return;
@@ -729,16 +818,36 @@ async function vTaiKhoan(el) {
   $$('[data-khoa]', el).forEach((b) => (b.onclick = () => {
     const mo = b.dataset.mo === '1';
     if (!mo && !confirm('Khóa tài khoản này? Người đó sẽ không đăng nhập được nữa.')) return;
-    lam(b, () => api.ham('tai-khoan', { hanh_dong: mo ? 'mo_khoa' : 'khoa', auth_user_id: b.dataset.khoa })).then(() => { bao(mo ? 'Đã mở khóa' : 'Đã khóa tài khoản'); vTaiKhoan(el); });
+    lam(b, () => api.ham('tai-khoan', { hanh_dong: mo ? 'mo_khoa' : 'khoa', auth_user_id: b.dataset.khoa })).then(() => { bao(mo ? 'Đã mở khóa' : 'Đã khóa tài khoản'); vTaiKhoan(goc); });
   }));
   $$('[data-nv]', el).forEach((s) => (s.onchange = () => lam(s, async () => {
     await api.rpc('set_staff_role', { p_staff: s.dataset.nv, p_role: s.value }); bao('Đã đổi vai trò'); S.nv = await api.doc('staff', 'select=id,ho_ten,cong_viec,role,nghi_viec&order=ho_ten');
-  }).catch(() => vTaiKhoan(el))));
+  }).catch(() => vTaiKhoan(goc))));
+    return;
+  }
+  if (m[0] === 'tiem') {
+    el.innerHTML = `<div class="the"><p class="mo">Các thông tin này in trên hóa đơn.</p>
+      <div class="hang" style="margin-top:8px"><div><label>Tên tiệm</label><input id="ttT" value="${esc(c.ten_tiem || '')}"></div>
+        <div><label>Mã số thuế</label><input id="ttM" value="${esc(c.mst || '')}"></div><div><label>Ký hiệu hóa đơn</label><input id="ttK" value="${esc(c.ky_hieu_hd || '')}"></div></div>
+      <div class="hang" style="margin-top:8px"><div style="flex-basis:400px"><label>Địa chỉ</label><input id="ttD" value="${esc(c.dia_chi || '')}"></div>
+        <div style="flex:0 0 auto"><label style="display:inline"><input type="checkbox" id="ttN" ${c.cho_no ? 'checked' : ''} style="width:auto"> Cho khách ghi nợ</label></div></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="nut chinh-nut" id="luuTT">Lưu thông tin tiệm</button></div></div>`;
   $('#luuTT', el).onclick = (e) => lam(e.target, async () => {
     await api.rpc('set_shop_info', { p: { ten_tiem: $('#ttT', el).value, mst: $('#ttM', el).value, dia_chi: $('#ttD', el).value,
       ky_hieu_hd: $('#ttK', el).value, cho_no: $('#ttN', el).checked } });
     S.cai = (await api.doc('shop_settings', 'select=*'))[0]; bao('Đã lưu thông tin tiệm'); ve();
   });
+    return;
+  }
+  el.innerHTML = `<div class="the">
+      <div class="hang" style="margin-top:8px"><div><label>Chế độ</label><select id="cd"><option value="HKD" ${c.che_do_kt === 'HKD' ? 'selected' : ''}>Hộ kinh doanh (Thông tư 152/2025)</option>
+        <option value="TT133" ${c.che_do_kt === 'TT133' ? 'selected' : ''}>Doanh nghiệp (Thông tư 133)</option></select></div>
+        <div><label>Cách nộp thuế</label><select id="pp"><option value="ty_le" ${c.phuong_phap_thue === 'ty_le' ? 'selected' : ''}>Theo tỷ lệ trên doanh thu</option>
+          <option value="thu_nhap" ${c.phuong_phap_thue === 'thu_nhap' ? 'selected' : ''}>Trên thu nhập tính thuế</option><option value="mien" ${c.phuong_phap_thue === 'mien' ? 'selected' : ''}>Không phải nộp</option></select></div></div>
+      <div class="hang" style="margin-top:8px"><div><label>Phụ tùng: % GTGT</label><input id="g1" value="${c.tl_gtgt_hang}"></div><div><label>Phụ tùng: % TNCN</label><input id="t1" value="${c.tl_tncn_hang}"></div>
+        <div><label>Dịch vụ: % GTGT</label><input id="g2" value="${c.tl_gtgt_dv}"></div><div><label>Dịch vụ: % TNCN</label><input id="t2" value="${c.tl_tncn_dv}"></div></div>
+      <p class="mo">Tỷ lệ mặc định chỉ là mức hay gặp. Nhờ kế toán xác nhận trước khi dùng để kê khai.</p>
+      <div style="display:flex;justify-content:flex-end"><button class="nut chinh-nut" id="luuCd">Lưu cài đặt thuế</button></div></div>`;
   $('#luuCd', el).onclick = (e) => lam(e.target, async () => {
     const n = (id) => Number($('#' + id, el).value.replace(',', '.'));
     await api.rpc('set_accounting_mode', { p: { che_do: $('#cd', el).value, phuong_phap: $('#pp', el).value,
