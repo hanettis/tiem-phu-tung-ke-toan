@@ -21,6 +21,7 @@ Máy chủ được viết ngay trong PostgreSQL (hàm và chính sách phân qu
 - `004_so_cai.sql`: bút toán (mỗi dòng một cặp Nợ/Có nên sổ luôn cân), thẻ kho, khóa sổ theo tháng, bảng cân đối, đối chiếu 156 với tồn kho.
 - `005_nghiep_vu.sql`: các hàm nghiệp vụ, mỗi hàm chạy trọn trong một giao dịch.
 - `006_phan_quyen.sql`: ai đọc được bảng nào, ai sửa được cột nào.
+- `007_luong_kho_bao_cao.sql`: tạm ứng, tính và chốt lương, trả lương, chốt ca kiểm tiền, kiểm kê, trả hàng nhà cung cấp, thu nợ khách, báo cáo kết quả kinh doanh và bảng cân đối kế toán.
 
 ### Quy trình sửa chữa trên máy chủ
 
@@ -38,6 +39,8 @@ Máy chủ được viết ngay trong PostgreSQL (hàm và chính sách phân qu
 
 Khác: `post_sale`, `return_sale` (bán quầy, trả hàng), `receive_purchase` (nhập mua, chia chi phí vận chuyển vào giá vốn bình quân), `pay_supplier`, `create_cash_voucher`, `lock_period`/`unlock_period`, `set_role_permissions` (chỉ chủ tiệm), `my_profile`, `order_totals`, `trial_balance`.
 
+Lương, kho, báo cáo: `create_advance`, `payroll_preview`, `close_payroll`, `pay_payroll`, `close_shift`, `save_stocktake`, `return_to_supplier`, `collect_receivable` (và bảng xem `receivables`), `income_statement`, `balance_sheet`. Bảo hành 0 đồng dùng `create_repair_order` với `bao_hanh_cua`: không ra hóa đơn, phụ tùng ghi vào chi phí 6421.
+
 ### Những gì cơ sở dữ liệu tự chặn
 
 - Không có quyền thì không chạy được hàm, kể cả gọi thẳng API.
@@ -51,7 +54,7 @@ Khác: `post_sale`, `return_sale` (bán quầy, trả hàng), `receive_purchase`
 
 ```bash
 npm test                         # tính tiền, ghi sổ, đọc số, quyền (không cần cơ sở dữ liệu)
-PGHOST=... PGUSER=... ./db/test.sh          # dựng cơ sở dữ liệu trống và chạy 58 kiểm tra nghiệp vụ
+PGHOST=... PGUSER=... ./db/test.sh          # dựng cơ sở dữ liệu trống và chạy 83 kiểm tra nghiệp vụ
 PGHOST=... PGUSER=... ./db/test_dong_thoi.sh  # 20 máy bán cùng lúc
 ```
 
@@ -60,7 +63,7 @@ Số liệu kiểm tra ở `tests/core` và `db/tests` là một, để chắc c
 ## Lộ trình
 
 1. **Xong:** cơ sở dữ liệu, hàm nghiệp vụ chính, phân quyền, bộ kiểm tra. Tách phần tính tiền, ghi sổ ra `src/core`.
-2. **Tiếp theo (chưa cần tài khoản):** hàm cho lương, tạm ứng, chốt ca, kiểm kê, trả hàng nhà cung cấp, bảo hành 0 đồng; báo cáo tài chính bằng SQL.
+2. **Xong:** lương, tạm ứng, chốt ca, kiểm kê, trả hàng nhà cung cấp, bảo hành 0 đồng, thu nợ khách, báo cáo tài chính bằng SQL.
 3. **Khi chọn xong nơi đặt máy chủ:** tạo dự án, chạy `db/apply.sh`, tạo tài khoản nhân viên, nối giao diện vào API thay cho lưu trên trình duyệt, chuyển dữ liệu từ file sao lưu của bản demo.
 4. **Chạy song song** vài ngày, đối chiếu sổ rồi dùng chính thức.
 5. **Hóa đơn điện tử:** nối nhà cung cấp hóa đơn điện tử; bảng `invoices` đã có cột `ma_cqt` để lưu mã của cơ quan thuế.

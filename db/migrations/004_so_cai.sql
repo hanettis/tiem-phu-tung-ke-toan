@@ -54,9 +54,6 @@ begin
   if p.ton < 0 and not (select cho_am_kho from shop_settings) then
     raise exception 'Không đủ hàng trong kho: % (còn %)', p.ten, p.ton - new.sl using errcode = 'P0001';
   end if;
-  if p.ton = 0 and p.gia_tri_ton <> 0 then   -- xuất hết thì dọn phần lẻ do làm tròn
-    update parts set gia_tri_ton = 0 where id = p.id;
-  end if;
   return new;
 end $$;
 create trigger stock_move_apply after insert on stock_moves for each row execute function app.trg_stock_move();
