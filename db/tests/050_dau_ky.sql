@@ -1,0 +1,64 @@
+-- Kiểm tra nhập số dư đầu kỳ. Chạy sau cùng: dữ liệu thử của các file trước đã là nghiệp vụ thật nên trước hết kiểm tra bị khóa,
+-- rồi xóa sổ cái và thẻ kho để giả lập một tiệm mới chưa ghi sổ.
+\set ON_ERROR_STOP 1
+reset role;
+set role app_user;
+select t.la('a0000000-0000-0000-0000-000000000001');
+select t.loi($$select public.set_opening_balances('{"tien_mat":1000}')$$, 'đã bắt đầu ghi sổ', 'Đã có nghiệp vụ thì không sửa số đầu kỳ được');
+select t.ok((public.opening_status()->>'da_bat_dau')::boolean, 'Màn hình biết tiệm đã bắt đầu ghi sổ');
+select t.la('a0000000-0000-0000-0000-000000000003');
+select t.loi($$select public.opening_status()$$, 'Chỉ Admin', 'Thu ngân không xem, không nhập số đầu kỳ');
+reset role;
+
+truncate journal_entries, stock_moves cascade;
+delete from period_locks;
+update parts set ton = 0, gia_tri_ton = 0;
+
+set role app_user;
+select t.la('a0000000-0000-0000-0000-000000000003');
+select t.loi($$select public.set_opening_balances('{"tien_mat":1000}')$$, 'Chỉ Admin', 'Thu ngân không nhập số đầu kỳ được');
+select t.la('a0000000-0000-0000-0000-000000000001');
+select t.ok(not (public.opening_status()->>'da_bat_dau')::boolean, 'Tiệm mới: được nhập số đầu kỳ');
+select t.loi($$select public.set_opening_balances('{"lines":[{"ma":"X1","ten":"A","sl":1},{"ma":"x1","ten":"B","sl":1}]}')$$, 'trùng', 'Báo mã hàng trùng');
+select t.loi($$select public.set_opening_balances('{"lines":[{"ma":"MOI-1","sl":1,"gia_von":10}]}')$$, 'cần nhập tên', 'Hàng mới phải có tên');
+select t.loi($$select public.set_opening_balances('{"lines":[{"ma":"MOI-1","ten":"A","sl":-1}]}')$$, 'không được âm', 'Không nhận số lượng âm');
+select t.loi(format($$select public.set_opening_balances('{"ngay":"%s"}')$$, current_date + 1), 'sau hôm nay', 'Không nhận ngày đầu kỳ ở tương lai');
+
+select public.set_opening_balances(jsonb_build_object('ngay', current_date - 1, 'tien_mat', 5000000, 'ngan_hang', 20000000, 'lines', jsonb_build_array(
+  jsonb_build_object('ma', (select ma from parts where id = '20000000-0000-0000-0000-000000000001'), 'sl', 10, 'gia_von', 80000),
+  jsonb_build_object('ma', 'LOC-GIO-01', 'ten', 'Lọc gió', 'dvt', 'cái', 'nhom', 'Lọc', 'gia_ban', 120000, 'sl', 24, 'gia_von', 85000))));
+select t.ok((select ton = 24 and gia_tri_ton = 2040000 and gia_ban = 120000 and dvt = 'cái' from parts where ma = 'LOC-GIO-01'), 'Hàng mới được tạo kèm tồn đầu kỳ');
+select t.ok((select ton = 10 and gia_tri_ton = 800000 from parts where id = '20000000-0000-0000-0000-000000000001'), 'Hàng có sẵn nhận tồn đầu kỳ');
+select t.ok((select du_cuoi_ky from public.trial_balance(current_date - 5, current_date) where so_tk = '156') = 2840000, 'TK 156 bằng giá trị kho');
+select t.ok((select du_cuoi_ky from public.trial_balance(current_date - 5, current_date) where so_tk = '111') = 5000000
+        and (select du_cuoi_ky from public.trial_balance(current_date - 5, current_date) where so_tk = '112') = 20000000, 'Tiền mặt, ngân hàng đầu kỳ đúng');
+select t.ok((select sum(ps_no) = sum(ps_co) from public.trial_balance(current_date - 5, current_date)), 'Sổ cân sau khi nhập đầu kỳ');
+
+-- Nhập sai rồi lưu lại: thay toàn bộ, không cộng dồn
+select public.set_opening_balances(jsonb_build_object('ngay', current_date - 1, 'tien_mat', 3000000, 'lines', jsonb_build_array(
+  jsonb_build_object('ma', 'loc-gio-01', 'sl', 12, 'gia_von', 85000))));
+select t.ok((select ton = 12 and gia_tri_ton = 1020000 from parts where ma = 'LOC-GIO-01')
+        and (select ton = 0 from parts where id = '20000000-0000-0000-0000-000000000001'), 'Lưu lại thì thay số cũ, không cộng dồn');
+select t.ok((select du_cuoi_ky from public.trial_balance(current_date - 5, current_date) where so_tk = '156') = 1020000
+        and coalesce((select du_cuoi_ky from public.trial_balance(current_date - 5, current_date) where so_tk = '112'), 0) = 0, 'Sổ cái theo số mới');
+select t.ok((select (s->>'tien_mat')::bigint = 3000000 and jsonb_array_length(s->'lines') = 1 and (s->'lines'->0->>'gia_von')::bigint = 85000
+            from public.opening_status() s), 'Màn hình đọc lại đúng số đầu kỳ');
+
+-- Bán một món: tiệm bắt đầu ghi sổ, số đầu kỳ bị khóa
+select public.post_sale(jsonb_build_object('hinh_thuc', 'tien_mat', 'lines', jsonb_build_array(
+  jsonb_build_object('part_id', (select id from parts where ma = 'LOC-GIO-01'), 'sl', 1))));
+select t.ok((select ton = 11 and gia_tri_ton = 935000 from parts where ma = 'LOC-GIO-01'), 'Bán hàng trừ kho theo giá vốn đầu kỳ');
+select t.loi($$select public.set_opening_balances('{"tien_mat":1}')$$, 'đã bắt đầu ghi sổ', 'Bán hàng xong thì khóa số đầu kỳ');
+reset role;
+-- Supabase chặn UPDATE, DELETE không có WHERE: thử bật cơ chế tương tự nếu máy có safeupdate
+set role app_user;
+select t.la('a0000000-0000-0000-0000-000000000001');
+select public.set_shop_info('{"ten_tiem":"Tiệm thử","mst":"0312345678"}');
+select public.set_accounting_mode('{"tl_gtgt_hang":1}');
+select t.ok((select ten_tiem = 'Tiệm thử' and mst = '0312345678' from shop_settings), 'Lưu thông tin tiệm, chế độ thuế được');
+reset role;
+select t.ok(not exists (
+  select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+    lateral regexp_matches(p.prosrc, '(update\s+\w+\s+set[^;]*;|delete\s+from\s+\w+\s*;)', 'gi') m
+  where n.nspname in ('public','app') and m[1] !~* '\mwhere\M'),
+  'Mọi câu UPDATE, DELETE trong hàm máy chủ đều có WHERE (Supabase chặn câu thiếu WHERE)');
