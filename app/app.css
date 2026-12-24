@@ -86,3 +86,8 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--nen)}
 .goiy-kh ul{position:absolute;z-index:6;left:0;right:0;top:100%;min-width:280px;margin:2px 0 0;padding:4px;list-style:none;background:#fff;border:1px solid var(--vien);border-radius:8px;max-height:280px;overflow:auto;box-shadow:0 8px 24px #0002}
 .goiy-kh li{padding:7px 9px;border-radius:6px;cursor:pointer}
 .goiy-kh li:hover,.goiy-kh li.chon{background:var(--xanh-nhat)}
+.co-xo{position:relative}
+.co-xo>input{padding-right:30px}
+.nut-xo{position:absolute;right:4px;bottom:4px;width:26px;height:28px;border:0;background:none;color:var(--mo);cursor:pointer;font-size:14px;border-radius:6px}
+.nut-xo:hover{background:var(--xanh-nhat);color:var(--xanh)}
+li.them-moi{color:var(--xanh);font-weight:600;border-top:1px solid var(--vien);margin-top:2px}

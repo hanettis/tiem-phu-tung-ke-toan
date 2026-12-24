@@ -95,6 +95,18 @@ const { chromium } = require('playwright');
     await pick('.hop', 'va', 'Vá săm'); await pg.fill('#kt', '50000'); await pg.screenshot({ path: 'suanhanh.png' }); await pg.click('#luu');
     await pg.waitForSelector('#inHD >> text=30.000'); await pg.click('.hop [data-dong]');
   });
+  await step('danh sách xổ xuống, thêm mới phụ tùng và khách ngay trên phiếu', async () => {
+    await pg.click('#suaNhanh'); await pg.click('.hop .co-xo:has(#sdt) .nut-xo'); await pg.waitForSelector('.goiy-kh li:has-text("Anh Hùng")');
+    await pg.fill('#sdt', '0977 888 999'); await pg.click('.goiy-kh li.them-moi');
+    const hk = pg.locator('.mo-nen').last(); await hk.locator('#fTen').fill('Chị Mai'); await hk.locator('#fLuu').click();
+    await pg.waitForSelector('#khTT >> text=Chị Mai'); if ((await pg.inputValue('#sdt')) !== '0977888999') throw new Error('sđt khách mới');
+    await pg.locator('.hop input[data-ten]').last().click(); await pg.waitForSelector('.hop .goiy li:has-text("Vá săm")');
+    await pg.locator('.hop input[data-ten]').last().fill('Bugi NGK'); await pg.click('.hop .goiy li.them-moi:has-text("phụ tùng")');
+    const hh = pg.locator('.mo-nen').last(); if ((await hh.locator('#ten').inputValue()) !== 'Bugi NGK') throw new Error('chưa điền tên');
+    await hh.locator('#gb').fill('45000'); await hh.locator('#luu').click(); await pg.waitForSelector('.hop [data-nhan]:has-text("Phụ tùng")');
+    const t = await pg.locator('#tg').innerText(); if (t !== '45.000') throw new Error('tổng ' + t);
+    await pg.click('.hop [data-dong]');
+  });
   await step('danh mục đối tượng: khách tự lưu, thêm khách gara', async () => {
     await pg.click('nav >> text=Danh mục đối tượng'); await pg.waitForSelector('#loc');
     await pg.fill('#loc', '0909 111'); await pg.waitForSelector('#bang td:has-text("Anh Hùng")');
@@ -119,7 +131,15 @@ const { chromium } = require('playwright');
     await pick('.chinh', 'phanh', 'Má phanh');
     await pg.fill('[data-sl="0"]', '5'); await pg.locator('[data-sl="0"]').dispatchEvent('change');
     await pg.fill('[data-gia="0"]', '95000'); await pg.locator('[data-gia="0"]').dispatchEvent('change');
-    await pg.fill('#cp', '25000'); await pg.click('#luu'); await pg.waitForSelector('#thongbao >> text=Đã nhập kho');
+    await pg.click('#cpThem'); await pg.fill('[data-ct="0"]', 'Xe chở hàng'); await pg.fill('[data-cs="0"]', '22000');
+    await pg.selectOption('[data-cv="0"]', '10');
+    await pg.waitForSelector('[data-cvt="0"] >> text=2.000');
+    await pg.click('#cpThem'); pg.once('dialog', (d) => d.accept('Phí kiểm định')); await pg.selectOption('[data-cl="1"]', '__moi');
+    await pg.waitForSelector('#thongbao >> text=Đã thêm loại chi phí');
+    await pg.fill('[data-cs="1"]', '10000'); await pg.selectOption('[data-cg="1"]', '0'); await pg.selectOption('[data-cv="1"]', '8');
+    await pg.waitForSelector('[data-ctt="1"] >> text=10.800'); await pg.waitForSelector('#tCp >> text=32.800');
+    await pg.waitForSelector('#tg >> text=507.800');
+    await pg.click('#luu'); await pg.waitForSelector('#thongbao >> text=Đã nhập kho');
     await pg.waitForSelector('text=Đại lý Phát Đạt');
   });
   await step('nhập hàng lần sau: NCC cũ tự điền thông tin', async () => {

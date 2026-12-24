@@ -1,5 +1,10 @@
 # Lịch sử phiên bản
 
+## 2.4.0 · 24/12/2026
+- Ô chọn khách, nhà cung cấp, dịch vụ, phụ tùng có nút ▾ xổ danh sách; chưa có thì chọn "+ Thêm mới" ngay trên phiếu.
+- Phiếu nhập có bảng chi phí mua hàng: loại chi phí (danh mục, thêm loại mới ngay trên phiếu), tên, số tiền, đã gồm VAT hay chưa, % VAT, tiền VAT, thành tiền. Tổng chi phí chia vào giá vốn từng món theo giá trị.
+- Máy chủ: bảng cost_types, purchase_costs; receive_purchase nhận danh sách chi phí và tự tính lại (migration 017).
+
 ## 2.3.0 · 24/12/2026
 - Tiếp nhận xe, sửa nhanh: chia 2 khối rõ ràng (khách hàng, xe / chi tiết báo giá). Bảng báo giá nhập theo dòng: thêm dòng, gõ tên để chọn dịch vụ hoặc phụ tùng, ghi tự do việc không có trong danh mục, sửa SL, đơn giá, cần làm / nên làm ngay trên dòng.
 - Phiếu đang báo giá: sửa, thêm, bỏ dòng trước khi khách xác nhận.

@@ -2,7 +2,7 @@
 import * as api from './api.js';
 import { docTien } from '../src/core/doc-so.js';
 
-const PHIEN_BAN = '2.3.0';
+const PHIEN_BAN = '2.4.0';
 const $ = (s, g = document) => g.querySelector(s);
 const $$ = (s, g = document) => [...g.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,7 +27,7 @@ async function lam(nut, fn) {
 }
 
 // ===== trạng thái chung =====
-const S = { toi: null, cai: null, hang: [], dv: [], dvPt: [], nv: [], ncc: [], trang: 'xuong' };
+const S = { toi: null, cai: null, hang: [], dv: [], dvPt: [], nv: [], ncc: [], loaiCp: [], trang: 'xuong' };
 const co = (q) => S.toi && (S.toi.toan_quyen || (S.toi.quyen || []).includes(q));
 const duocXem = (q) => q === '*' || (Array.isArray(q) ? q.some(co) : co(q));
 
@@ -58,13 +58,14 @@ async function khoiDong() {
   ve();
 }
 async function taiDanhMuc() {
-  [S.cai, S.hang, S.dv, S.dvPt, S.nv, S.ncc] = await Promise.all([
+  [S.cai, S.hang, S.dv, S.dvPt, S.nv, S.ncc, S.loaiCp] = await Promise.all([
     api.doc('shop_settings', 'select=*').then((r) => r[0] || {}),
     api.doc('parts', 'select=id,ma,ten,dvt,nhom,gia_ban,gia_si,ton,ngung_ban&order=ten'),
     api.doc('services', 'select=id,ma,ten,gia,nhom,ngung&order=ten'),
     api.doc('service_parts', 'select=service_id,part_id,sl'),
     api.doc('staff', 'select=id,ho_ten,cong_viec,role,nghi_viec&order=ho_ten'),
     api.doc('suppliers', 'select=id,ten,sdt,mst,dia_chi&order=ten'),
+    api.doc('cost_types', 'select=id,ten,ngung&order=ten').catch(() => []),
   ]);
 }
 window.addEventListener('hashchange', () => {
@@ -178,29 +179,56 @@ function hop(tieuDe, noiDung) {
 
 // ===== ô tìm hàng, dịch vụ =====
 // chon(muc): muc = {loai:'dv'|'pt', x}
-function oTim(o, { dichVu = true, phuTung = true, chon }) {
+// Nút ▾ bên phải ô nhập: bấm để xổ danh sách đầy đủ
+function nutXo(o, input, mo) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'nut-xo'; b.tabIndex = -1; b.title = 'Xem danh sách'; b.textContent = '▾';
+  b.addEventListener('mousedown', (e) => { e.preventDefault(); input.focus(); mo(); });
+  o.classList.add('co-xo'); o.append(b);
+}
+// Ô chọn dịch vụ, phụ tùng: gõ để lọc, bấm ▾ hoặc bấm vào ô trống để xem cả danh sách.
+// Chưa có thì chọn dòng "+ Thêm ... mới" để thêm vào danh mục rồi dùng luôn.
+function oTim(o, { dichVu = true, phuTung = true, chon, themMoi = true }) {
   const input = $('input', o), ul = document.createElement('ul');
   ul.hidden = true; o.append(ul);
   let ds = [], i = 0;
   const bo = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd');
+  const duocThemDv = () => themMoi && dichVu && co('gia');
+  const duocThemPt = () => themMoi && phuTung && (co('gia') || co('nhapkho'));
   const veDs = () => {
-    ul.innerHTML = ds.map((m, k) => `<li data-k="${k}" class="${k === i ? 'chon' : ''}"><span>${m.loai === 'dv' ? '🔧 ' : ''}${esc(m.x.ten)}
+    ul.innerHTML = ds.map((m, k) => m.them
+      ? `<li data-k="${k}" class="them-moi ${k === i ? 'chon' : ''}">+ Thêm ${m.them === 'dv' ? 'dịch vụ' : 'phụ tùng, vật tư'} mới${m.q ? ` "${esc(m.q)}"` : ''}</li>`
+      : `<li data-k="${k}" class="${k === i ? 'chon' : ''}"><span>${m.loai === 'dv' ? '🔧 ' : ''}${esc(m.x.ten)}
       <span class="mo">${esc(m.x.ma)}${m.loai === 'pt' ? ' · tồn ' + Number(m.x.ton) : ''}</span></span><b>${tien(m.loai === 'dv' ? m.x.gia : m.x.gia_ban)}</b></li>`).join('');
     ul.hidden = !ds.length;
+    ul.querySelector('.chon')?.scrollIntoView({ block: 'nearest' });
   };
-  input.addEventListener('input', () => {
-    const q = bo(input.value.trim());
-    if (!q) { ds = []; veDs(); return; }
+  const loc = (q0) => {
+    const q = bo(q0.trim());
     ds = [...(dichVu ? S.dv.filter((d) => !d.ngung).map((x) => ({ loai: 'dv', x })) : []),
           ...(phuTung ? S.hang.filter((h) => !h.ngung_ban).map((x) => ({ loai: 'pt', x })) : [])]
-      .filter((m) => bo(m.x.ten + ' ' + m.x.ma).includes(q)).slice(0, 12);
+      .filter((m) => !q || bo(m.x.ten + ' ' + m.x.ma).includes(q)).slice(0, q ? 15 : 60);
+    if (duocThemDv()) ds.push({ them: 'dv', q: q0.trim() });
+    if (duocThemPt()) ds.push({ them: 'pt', q: q0.trim() });
     i = 0; veDs();
-  });
-  const lay = (k) => { const m = ds[k]; if (!m) return; input.value = ''; ds = []; veDs(); chon(m); input.focus(); };
+  };
+  input.addEventListener('input', () => { if (input.value.trim()) loc(input.value); else { ds = []; veDs(); } });
+  input.addEventListener('focus', () => { if (!input.value.trim()) loc(''); });
+  nutXo(o, input, () => (ul.hidden ? loc('') : (ds = [], veDs())));
+  const lay = (k) => {
+    const m = ds[k]; if (!m) return;
+    ds = []; veDs();
+    if (m.them) {
+      const xong = (x) => { if (x) { input.value = ''; chon({ loai: m.them, x }); } };
+      return m.them === 'dv' ? hopDv(null, xong, { ten: input.value.trim() }) : hopHang(null, xong, { ten: input.value.trim() });
+    }
+    input.value = ''; chon(m); input.focus();
+  };
   input.addEventListener('keydown', (e) => {
+    if (ul.hidden) return;
     if (e.key === 'ArrowDown') { i = Math.min(i + 1, ds.length - 1); veDs(); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { i = Math.max(i - 1, 0); veDs(); e.preventDefault(); }
-    else if (e.key === 'Enter') { e.preventDefault(); lay(i); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (ds[i] && !ds[i].them) lay(i); else { ds = []; veDs(); } }
     else if (e.key === 'Escape') { ds = []; veDs(); }
   });
   ul.addEventListener('mousedown', (e) => { const li = e.target.closest('li'); if (li) { e.preventDefault(); lay(+li.dataset.k); } });
@@ -214,26 +242,34 @@ function goiyKhach(inputs, chon) {
     const ul = document.createElement('ul'); ul.hidden = true; o.append(ul);
     let ds = [], i = 0, hen;
     const veDs = () => {
-      ul.innerHTML = ds.map((k, n) => `<li data-k="${n}" class="${n === i ? 'chon' : ''}"><span><b>${esc(k.ten)}</b> ${k.loai === 'gara' ? '<span class="nhan">Gara</span>' : ''}
+      ul.innerHTML = ds.map((k, n) => k.them ? `<li data-k="${n}" class="them-moi ${n === i ? 'chon' : ''}">+ Thêm khách mới${k.q ? ` "${esc(k.q)}"` : ''}</li>`
+        : `<li data-k="${n}" class="${n === i ? 'chon' : ''}"><span><b>${esc(k.ten)}</b> ${k.loai === 'gara' ? '<span class="nhan">Gara</span>' : ''}
         <span class="mo">${esc(k.sdt || 'chưa có SĐT')}${k.vehicles?.length ? ' · ' + k.vehicles.map((v) => esc(v.bien_so)).join(', ') : ''}</span></span></li>`).join('');
       ul.hidden = !ds.length;
     };
-    input.addEventListener('input', () => {
+    const tim = (q) => {
       clearTimeout(hen);
-      const q = input.value.trim(), d = chuanSdt(q);
-      if ((d && d.length < 3) || (!d && q.length < 2)) { ds = []; veDs(); return; }
+      const d = chuanSdt(q), laSo = /^[\d\s.+-]+$/.test(q);
       hen = setTimeout(async () => {
-        const loc = /^[\d\s.+-]+$/.test(q) ? `sdt=like.*${enc(d)}*` : `ten=ilike.*${enc(q.replace(/[*,()]/g, ''))}*`;
-        try { ds = await api.doc('customers', `${KH_COT}&${loc}&order=ten&limit=8`); } catch { ds = []; }
+        const loc = !q ? '' : laSo ? `&sdt=like.*${enc(d)}*` : `&ten=ilike.*${enc(q.replace(/[*,()]/g, ''))}*`;
+        try { ds = await api.doc('customers', `${KH_COT}${loc}&order=${q ? 'ten' : 'created_at.desc'}&limit=${q ? 10 : 30}`); } catch { ds = []; }
+        ds.push({ them: true, q });
         i = 0; veDs();
-      }, 200);
-    });
-    const lay = (n) => { const k = ds[n]; if (!k) return; ds = []; veDs(); chon(k); };
+      }, q ? 200 : 0);
+    };
+    input.addEventListener('input', () => { const q = input.value.trim(); if (q) tim(q); else { ds = []; veDs(); } });
+    input.addEventListener('focus', () => { if (!input.value.trim()) tim(''); });
+    nutXo(o, input, () => (ul.hidden ? tim('') : (ds = [], veDs())));
+    const lay = (n) => {
+      const k = ds[n]; if (!k) return; ds = []; veDs();
+      if (k.them) { const q = input.value.trim(); return hopKhach(/^[\d\s.+-]+$/.test(q) ? { sdt: q } : { ten: q }, (kh) => kh && chon({ ...kh, vehicles: [] })); }
+      chon(k);
+    };
     input.addEventListener('keydown', (e) => {
       if (ul.hidden) return;
       if (e.key === 'ArrowDown') { i = Math.min(i + 1, ds.length - 1); veDs(); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { i = Math.max(i - 1, 0); veDs(); e.preventDefault(); }
-      else if (e.key === 'Enter') { e.preventDefault(); lay(i); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (ds[i] && !ds[i].them) lay(i); else { ds = []; veDs(); } }
       else if (e.key === 'Escape') { ds = []; veDs(); }
     });
     ul.addEventListener('mousedown', (e) => { const li = e.target.closest('li'); if (li) { e.preventDefault(); lay(+li.dataset.k); } });
@@ -241,19 +277,24 @@ function goiyKhach(inputs, chon) {
   }
 }
 // Gợi ý từ một danh sách có sẵn: tim(q) trả về các mục, veMuc(x) là HTML một mục, chon(x)
-function goiyDs(inputs, tim, veMuc, chon) {
+// them: { nhan: 'nhà cung cấp', lam(q) } thêm dòng "+ Thêm ... mới" cuối danh sách
+function goiyDs(inputs, tim, veMuc, chon, them) {
   for (const input of inputs) {
     const o = input.parentElement; o.classList.add('goiy-kh');
     const ul = document.createElement('ul'); ul.hidden = true; o.append(ul);
     let ds = [], i = 0;
-    const veDs = () => { ul.innerHTML = ds.map((x, n) => `<li data-k="${n}" class="${n === i ? 'chon' : ''}">${veMuc(x)}</li>`).join(''); ul.hidden = !ds.length; };
-    input.addEventListener('input', () => { const q = input.value.trim(); ds = q.length >= 2 ? tim(q) : []; i = 0; veDs(); });
-    const lay = (n) => { const x = ds[n]; if (!x) return; ds = []; veDs(); chon(x); };
+    const veDs = () => { ul.innerHTML = ds.map((x, n) => x.__them ? `<li data-k="${n}" class="them-moi ${n === i ? 'chon' : ''}">+ Thêm ${them.nhan} mới${x.q ? ` "${esc(x.q)}"` : ''}</li>`
+      : `<li data-k="${n}" class="${n === i ? 'chon' : ''}">${veMuc(x)}</li>`).join(''); ul.hidden = !ds.length; };
+    const mo = (q) => { ds = tim(q); if (them) ds.push({ __them: true, q }); i = 0; veDs(); };
+    input.addEventListener('input', () => { const q = input.value.trim(); if (q) mo(q); else { ds = []; veDs(); } });
+    input.addEventListener('focus', () => { if (!input.value.trim()) mo(''); });
+    nutXo(o, input, () => (ul.hidden ? mo('') : (ds = [], veDs())));
+    const lay = (n) => { const x = ds[n]; if (!x) return; ds = []; veDs(); if (x.__them) them.lam(input.value.trim()); else chon(x); };
     input.addEventListener('keydown', (e) => {
       if (ul.hidden) return;
       if (e.key === 'ArrowDown') { i = Math.min(i + 1, ds.length - 1); veDs(); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { i = Math.max(i - 1, 0); veDs(); e.preventDefault(); }
-      else if (e.key === 'Enter') { e.preventDefault(); lay(i); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (ds[i] && !ds[i].__them) lay(i); else { ds = []; veDs(); } }
       else if (e.key === 'Escape') { ds = []; veDs(); }
     });
     ul.addEventListener('mousedown', (e) => { const li = e.target.closest('li'); if (li) { e.preventDefault(); lay(+li.dataset.k); } });
@@ -708,18 +749,66 @@ async function vNhap(el) {
     </section>
     <section class="khoi khoi-ct"><div class="khoi-dau"><b>2. Hàng nhập</b></div>
     <div class="goiy" style="margin-top:10px"><label>Thêm hàng ${S.cai.che_do_kt === 'HKD' ? '(nhập giá mua đã gồm thuế GTGT)' : ''}</label><input autocomplete="off" placeholder="Gõ tên hoặc mã phụ tùng"></div>
-    <p class="mo">Hàng mới chưa có trong danh mục: thêm ở mục Hàng hóa, dịch vụ trước.</p>
     <div id="dong"></div>
-    <div class="hang"><div><label>Chi phí vận chuyển, bốc xếp (cộng vào giá vốn)</label><input id="cp" inputmode="numeric"></div></div>
-    <p class="tong" style="text-align:right">Tổng: <span id="tg">0</span> đ</p>
+    <p style="text-align:right;margin:8px 0 0">Tiền hàng: <b id="tHang">0</b> đ</p>
     </section>
+    <section class="khoi"><div class="khoi-dau"><b>3. Chi phí mua hàng</b><span class="mo">Vận chuyển, bốc xếp... được chia vào giá vốn từng món hàng theo giá trị${S.cai.che_do_kt === 'HKD' ? '. Hộ kinh doanh: cả tiền VAT cũng tính vào giá vốn' : ''}</span></div>
+      <div id="cpBang"></div>
+      <p style="text-align:right;margin:8px 0 0">Tổng chi phí: <b id="tCp">0</b> đ</p></section>
+    <p class="tong" style="text-align:right">Tổng phiếu nhập: <span id="tg">0</span> đ</p>
     <div style="display:flex;justify-content:flex-end"><button class="nut chinh-nut" id="luu">Nhập kho</button></div></div>
     <div class="the"><b>Phiếu nhập gần đây</b>${gan.length ? `<table><tr><th>Số</th><th>Ngày</th><th>Nhà cung cấp</th><th>Thanh toán</th><th class="so">Tổng</th></tr>
       ${gan.map((p) => `<tr><td>${esc(p.so)}</td><td>${ngay(p.ngay)}</td><td>${esc(p.suppliers?.ten || '')}</td><td>${esc(HT[p.hinh_thuc_tt] || '')}</td>
         <td class="so">${tien(p.purchase_lines.reduce((s, l) => s + Math.round(l.sl * l.gia), 0) + p.chi_phi)}</td></tr>`).join('')}</table>` : '<p class="mo">Chưa có.</p>'}</div>`;
-  const veLai = () => { $('#dong', el).innerHTML = bangDong(dong); ganSuaDong(el, dong, veLai); $('#tg', el).textContent = tien(tongDong(dong) + so($('#cp', el).value)); };
+  // Bảng chi phí: loại chi phí (danh mục), tên, số tiền, đã gồm VAT chưa, % VAT, tiền VAT, thành tiền
+  const cp = [];
+  const tinhCp = (c) => {
+    const v = c.gom ? c.tien - Math.round(c.tien / (1 + c.vat / 100)) : Math.round(c.tien * c.vat / 100);
+    return { vat: v, tt: c.gom ? c.tien : c.tien + v };
+  };
+  const tongCp = () => cp.reduce((a, c) => a + tinhCp(c).tt, 0);
+  const capTong = () => { $('#tHang', el).textContent = tien(tongDong(dong)); $('#tCp', el).textContent = tien(tongCp()); $('#tg', el).textContent = tien(tongDong(dong) + tongCp()); };
+  const loaiOpt = (id) => S.loaiCp.filter((l) => !l.ngung || l.id === id).map((l) => `<option value="${l.id}" ${l.id === id ? 'selected' : ''}>${esc(l.ten)}</option>`).join('');
+  const veCp = () => {
+    $('#cpBang', el).innerHTML = `${cp.length ? `<table><tr><th>Loại chi phí</th><th>Tên chi phí, diễn giải</th><th class="so">Số tiền</th><th>Giá</th><th class="so">% VAT</th>
+        <th class="so">Tiền VAT</th><th class="so">Thành tiền</th><th></th></tr>
+      ${cp.map((c, k) => { const t = tinhCp(c); return `<tr>
+        <td><select data-cl="${k}" style="min-width:150px"><option value="">Chọn loại</option>${loaiOpt(c.loai)}<option value="__moi">+ Thêm loại mới...</option></select></td>
+        <td><input data-ct="${k}" value="${esc(c.ten)}" placeholder="vd: Xe chở hàng từ Chợ Lớn" style="min-width:180px"></td>
+        <td class="so"><input data-cs="${k}" value="${c.tien ? tien(c.tien) : ''}" placeholder="0" inputmode="numeric" style="width:110px;text-align:right"></td>
+        <td><select data-cg="${k}" style="width:auto"><option value="1">Đã gồm VAT</option><option value="0" ${c.gom ? '' : 'selected'}>Chưa gồm VAT</option></select></td>
+        <td class="so"><select data-cv="${k}" style="width:auto">${[0, 5, 8, 10].map((v) => `<option value="${v}" ${v === c.vat ? 'selected' : ''}>${v}%</option>`).join('')}</select></td>
+        <td class="so" data-cvt="${k}">${tien(t.vat)}</td><td class="so" data-ctt="${k}"><b>${tien(t.tt)}</b></td>
+        <td><button class="nut nho do" data-cx="${k}" title="Bỏ dòng">✕</button></td></tr>`; }).join('')}</table>` : '<p class="mo">Không có chi phí.</p>'}
+      <button class="nut" id="cpThem" style="margin-top:6px">+ Thêm chi phí</button>`;
+    const cap = (k) => { const t = tinhCp(cp[k]); $(`[data-cvt="${k}"]`, el).textContent = tien(t.vat); $(`[data-ctt="${k}"]`, el).innerHTML = `<b>${tien(t.tt)}</b>`; capTong(); };
+    $$('[data-cl]', el).forEach((x) => (x.onchange = async () => {
+      const k = +x.dataset.cl;
+      if (x.value !== '__moi') { cp[k].loai = x.value; return; }
+      const ten = (prompt('Tên loại chi phí mới (vd: Phí kiểm định):') || '').trim();
+      if (!ten) { x.value = cp[k].loai || ''; return; }
+      try {
+        const [l] = await api.them('cost_types', { ten });
+        S.loaiCp = await api.doc('cost_types', 'select=id,ten,ngung&order=ten');
+        cp[k].loai = l.id; bao('Đã thêm loại chi phí ' + ten);
+      } catch (e) { bao(e.message, true); }
+      veCp();
+    }));
+    $$('[data-ct]', el).forEach((x) => (x.oninput = () => { cp[x.dataset.ct].ten = x.value; }));
+    $$('[data-cs]', el).forEach((x) => { x.oninput = () => { cp[x.dataset.cs].tien = so(x.value); cap(x.dataset.cs); };
+      x.onblur = () => { x.value = cp[x.dataset.cs].tien ? tien(cp[x.dataset.cs].tien) : ''; }; });
+    $$('[data-cg]', el).forEach((x) => (x.onchange = () => { cp[x.dataset.cg].gom = x.value === '1'; cap(x.dataset.cg); }));
+    $$('[data-cv]', el).forEach((x) => (x.onchange = () => { cp[x.dataset.cv].vat = Number(x.value); cap(x.dataset.cv); }));
+    $$('[data-cx]', el).forEach((b) => (b.onclick = () => { cp.splice(+b.dataset.cx, 1); veCp(); }));
+    $('#cpThem', el).onclick = () => {
+      cp.push({ loai: (S.loaiCp.find((l) => l.ten === 'Vận chuyển') || {}).id || '', ten: '', tien: 0, gom: true, vat: 0 });
+      veCp(); $$('[data-cs]', el).pop()?.focus();
+    };
+    capTong();
+  };
+  const veLai = () => { $('#dong', el).innerHTML = bangDong(dong); ganSuaDong(el, dong, veLai); capTong(); };
   oTim($('.goiy', el), { dichVu: false, chon: (m) => { dong.push({ loai: 'pt', part_id: m.x.id, ten: m.x.ten, sl: 1, gia: 0 }); veLai(); } });
-  $('#cp', el).oninput = veLai; veLai();
+  veCp(); veLai();
   // Nhà cung cấp: chọn NCC đã lưu thì tự điền SĐT, MST, địa chỉ; NCC mới thì lưu vào danh mục khi nhập kho
   let nccChon = null;
   const O = { ten: '#ncc', sdt: '#nccSdt', mst: '#nccMst', dia_chi: '#nccDc' };
@@ -731,8 +820,10 @@ async function vNhap(el) {
   const bo = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd');
   goiyDs([$('#ncc', el), $('#nccSdt', el), $('#nccMst', el)], (q) => {
     const d = chuanSdt(q);
-    return S.ncc.filter((n) => bo(n.ten).includes(bo(q)) || (d.length >= 3 && chuanSdt(n.sdt).includes(d)) || (n.mst && n.mst.includes(q))).slice(0, 8);
-  }, (n) => `<b>${esc(n.ten)}</b> <span class="mo">${esc([n.sdt, n.mst && 'MST ' + n.mst, n.dia_chi].filter(Boolean).join(' · '))}</span>`, dien);
+    if (!q) return S.ncc.slice(0, 60);
+    return S.ncc.filter((n) => bo(n.ten).includes(bo(q)) || (d.length >= 3 && chuanSdt(n.sdt).includes(d)) || (n.mst && n.mst.includes(q))).slice(0, 10);
+  }, (n) => `<b>${esc(n.ten)}</b> <span class="mo">${esc([n.sdt, n.mst && 'MST ' + n.mst, n.dia_chi].filter(Boolean).join(' · '))}</span>`, dien,
+  { nhan: 'nhà cung cấp', lam: (q) => hopNcc(/^[\d\s.+-]+$/.test(q) ? { sdt: q } : { ten: q }, (n) => n && dien(n)) });
   $('#ncc', el).addEventListener('change', () => {
     const ten = $('#ncc', el).value.trim();
     const n = S.ncc.find((x) => bo(x.ten) === bo(ten));
@@ -742,6 +833,7 @@ async function vNhap(el) {
   });
   $('#luu', el).onclick = (e) => lam(e.target, async () => {
     if (!dong.length) { bao('Phiếu nhập chưa có hàng', true); return; }
+    if (cp.some((c) => c.tien > 0 && !c.loai && !c.ten.trim())) { bao('Dòng chi phí cần chọn loại hoặc ghi tên', true); return; }
     const ten = $('#ncc', el).value.trim();
     const v = { ten, sdt: chuanSdt($('#nccSdt', el).value) || null, mst: $('#nccMst', el).value.trim() || null, dia_chi: $('#nccDc', el).value.trim() || null };
     let ncc = nccChon || S.ncc.find((n) => bo(n.ten) === bo(ten));
@@ -751,12 +843,63 @@ async function vNhap(el) {
       if (m) Object.assign(ncc, m);
     }
     await api.rpc('receive_purchase', { p: { supplier_id: ncc?.id || null, so_hd_ncc: $('#shd', el).value.trim(), hinh_thuc: $('#ht', el).value,
-      chi_phi: so($('#cp', el).value), lines: dong.map((d) => ({ part_id: d.part_id, sl: d.sl, gia: d.gia })) } });
+      costs: cp.filter((c) => c.tien > 0).map((c) => ({ cost_type_id: c.loai || null, ten: c.ten.trim() || (S.loaiCp.find((l) => l.id === c.loai) || {}).ten || 'Chi phí',
+        so_tien: c.tien, gom_vat: c.gom, vat_pct: c.vat })),
+      lines: dong.map((d) => ({ part_id: d.part_id, sl: d.sl, gia: d.gia })) } });
     bao('Đã nhập kho');
     S.hang = await api.doc('parts', 'select=id,ma,ten,dvt,nhom,gia_ban,gia_si,ton,ngung_ban&order=ten');
     vNhap(el);
   });
 }
+
+// Hộp thêm, sửa khách hàng. xong(kh) nhận khách đã lưu
+function hopKhach(k = {}, xong = () => {}) {
+  const h = hop(k.id ? 'Sửa thông tin khách' : 'Thêm khách hàng', `
+    <div class="hang"><div><label>Tên khách</label><input id="fTen" value="${esc(k.ten || '')}"></div>
+      <div><label>Số điện thoại</label><input id="fSdt" inputmode="tel" value="${esc(k.sdt || '')}"></div>
+      <div><label>Loại khách</label><select id="fLoai"><option value="le">Khách lẻ</option><option value="gara" ${k.loai === 'gara' ? 'selected' : ''}>Gara (giá sỉ)</option></select></div></div>
+    <div class="hang" style="margin-top:8px"><div><label>Mã số thuế (khách lấy hóa đơn công ty)</label><input id="fMst" value="${esc(k.mst || '')}"></div>
+      <div style="flex-basis:320px"><label>Địa chỉ</label><input id="fDc" value="${esc(k.dia_chi || '')}"></div></div>
+    <div style="margin-top:8px"><label>Ghi chú</label><input id="fGc" value="${esc(k.ghi_chu || '')}"></div>
+    ${k.vehicles?.length ? `<p class="mo">Xe: ${k.vehicles.map((v) => esc(v.bien_so) + (v.km_gan_nhat ? ` (${tien(v.km_gan_nhat)} km)` : '')).join(', ')}</p>` : ''}
+    <p class="loi" id="fLoi"></p>
+    <div class="cuoi"><button class="nut" data-dong>Đóng</button><button class="nut chinh-nut" id="fLuu">Lưu</button></div>`);
+  (k.ten ? $('#fSdt', h.el) : $('#fTen', h.el)).focus();
+  $('#fLuu', h.el).onclick = (e) => lam(e.target, async () => {
+    const v = { ten: $('#fTen', h.el).value.trim(), sdt: chuanSdt($('#fSdt', h.el).value) || null, loai: $('#fLoai', h.el).value,
+      mst: $('#fMst', h.el).value.trim() || null, dia_chi: $('#fDc', h.el).value.trim() || null, ghi_chu: $('#fGc', h.el).value.trim() || null };
+    if (!v.ten) { $('#fLoi', h.el).textContent = 'Cần nhập tên khách'; return; }
+    if (v.sdt) {
+      const trung = (await api.doc('customers', `select=id,ten&sdt=eq.${v.sdt}`)).find((x) => x.id !== k.id);
+      if (trung) { $('#fLoi', h.el).textContent = `Số điện thoại này đã là của khách "${trung.ten}"`; return; }
+    }
+    const [kh] = k.id ? await api.sua('customers', 'id=eq.' + k.id, v) : await api.them('customers', v);
+    h.dong(); bao('Đã lưu khách hàng'); xong(kh);
+  });
+}
+// Hộp thêm, sửa nhà cung cấp. xong(ncc) nhận nhà cung cấp đã lưu
+function hopNcc(n = {}, xong = () => {}) {
+  const h = hop(n.id ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp', `
+    <div class="hang"><div><label>Tên nhà cung cấp</label><input id="fTen" value="${esc(n.ten || '')}"></div>
+      <div><label>Số điện thoại</label><input id="fSdt" inputmode="tel" value="${esc(n.sdt || '')}"></div>
+      <div><label>Mã số thuế</label><input id="fMst" value="${esc(n.mst || '')}"></div></div>
+    <div style="margin-top:8px"><label>Địa chỉ</label><input id="fDc" value="${esc(n.dia_chi || '')}"></div>
+    <p class="loi" id="fLoi"></p>
+    <div class="cuoi"><button class="nut" data-dong>Đóng</button><button class="nut chinh-nut" id="fLuu">Lưu</button></div>`);
+  (n.ten ? $('#fSdt', h.el) : $('#fTen', h.el)).focus();
+  $('#fLuu', h.el).onclick = (e) => lam(e.target, async () => {
+    const v = { ten: $('#fTen', h.el).value.trim(), sdt: chuanSdt($('#fSdt', h.el).value) || null, mst: $('#fMst', h.el).value.trim() || null,
+      dia_chi: $('#fDc', h.el).value.trim() || null };
+    if (!v.ten) { $('#fLoi', h.el).textContent = 'Cần nhập tên nhà cung cấp'; return; }
+    const trung = S.ncc.find((x) => x.id !== n.id && x.ten.trim().toLowerCase() === v.ten.toLowerCase());
+    if (trung) { $('#fLoi', h.el).textContent = `Đã có nhà cung cấp "${trung.ten}"`; return; }
+    const [m] = n.id ? await api.sua('suppliers', 'id=eq.' + n.id, v) : await api.them('suppliers', v);
+    S.ncc = await api.doc('suppliers', 'select=id,ten,sdt,mst,dia_chi&order=ten');
+    h.dong(); bao('Đã lưu nhà cung cấp'); xong(S.ncc.find((x) => x.id === m?.id) || m);
+  });
+}
+// Mã gợi ý cho hàng, dịch vụ mới: PT-001, DV-001...
+const maMoi = (dau, ds) => { let n = ds.length + 1; while (ds.some((x) => x.ma.toUpperCase() === `${dau}-${String(n).padStart(3, '0')}`)) n++; return `${dau}-${String(n).padStart(3, '0')}`; };
 
 // ===== DANH MỤC ĐỐI TƯỢNG: khách hàng, nhà cung cấp =====
 async function vDoiTuong(el) {
@@ -797,48 +940,8 @@ async function vDoiTuong(el) {
       if (coNcc) $$('[data-ncc]', el).forEach((r) => (r.onclick = () => formNcc(S.ncc.find((n) => n.id === r.dataset.ncc))));
     }
   };
-  const formKhach = (k = {}) => {
-    const h = hop(k.id ? 'Sửa thông tin khách' : 'Thêm khách hàng', `
-      <div class="hang"><div><label>Tên khách</label><input id="fTen" value="${esc(k.ten || '')}"></div>
-        <div><label>Số điện thoại</label><input id="fSdt" inputmode="tel" value="${esc(k.sdt || '')}"></div>
-        <div><label>Loại khách</label><select id="fLoai"><option value="le">Khách lẻ</option><option value="gara" ${k.loai === 'gara' ? 'selected' : ''}>Gara (giá sỉ)</option></select></div></div>
-      <div class="hang" style="margin-top:8px"><div><label>Mã số thuế (khách lấy hóa đơn công ty)</label><input id="fMst" value="${esc(k.mst || '')}"></div>
-        <div style="flex-basis:320px"><label>Địa chỉ</label><input id="fDc" value="${esc(k.dia_chi || '')}"></div></div>
-      <div style="margin-top:8px"><label>Ghi chú</label><input id="fGc" value="${esc(k.ghi_chu || '')}"></div>
-      ${k.vehicles?.length ? `<p class="mo">Xe: ${k.vehicles.map((v) => esc(v.bien_so) + (v.km_gan_nhat ? ` (${tien(v.km_gan_nhat)} km)` : '')).join(', ')}</p>` : ''}
-      <p class="loi" id="fLoi"></p>
-      <div class="cuoi"><button class="nut" data-dong>Đóng</button><button class="nut chinh-nut" id="fLuu">Lưu</button></div>`);
-    $('#fTen', h.el).focus();
-    $('#fLuu', h.el).onclick = (e) => lam(e.target, async () => {
-      const v = { ten: $('#fTen', h.el).value.trim(), sdt: chuanSdt($('#fSdt', h.el).value) || null, loai: $('#fLoai', h.el).value,
-        mst: $('#fMst', h.el).value.trim() || null, dia_chi: $('#fDc', h.el).value.trim() || null, ghi_chu: $('#fGc', h.el).value.trim() || null };
-      if (!v.ten) { $('#fLoi', h.el).textContent = 'Cần nhập tên khách'; return; }
-      if (v.sdt) {
-        const trung = (await api.doc('customers', `select=id,ten&sdt=eq.${v.sdt}`)).find((x) => x.id !== k.id);
-        if (trung) { $('#fLoi', h.el).textContent = `Số điện thoại này đã là của khách "${trung.ten}"`; return; }
-      }
-      if (k.id) await api.sua('customers', 'id=eq.' + k.id, v); else await api.them('customers', v);
-      h.dong(); bao('Đã lưu khách hàng'); veBang();
-    });
-  };
-  const formNcc = (n = {}) => {
-    const h = hop(n.id ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp', `
-      <div class="hang"><div><label>Tên nhà cung cấp</label><input id="fTen" value="${esc(n.ten || '')}"></div>
-        <div><label>Số điện thoại</label><input id="fSdt" inputmode="tel" value="${esc(n.sdt || '')}"></div>
-        <div><label>Mã số thuế</label><input id="fMst" value="${esc(n.mst || '')}"></div></div>
-      <div style="margin-top:8px"><label>Địa chỉ</label><input id="fDc" value="${esc(n.dia_chi || '')}"></div>
-      <p class="loi" id="fLoi"></p>
-      <div class="cuoi"><button class="nut" data-dong>Đóng</button><button class="nut chinh-nut" id="fLuu">Lưu</button></div>`);
-    $('#fTen', h.el).focus();
-    $('#fLuu', h.el).onclick = (e) => lam(e.target, async () => {
-      const v = { ten: $('#fTen', h.el).value.trim(), sdt: chuanSdt($('#fSdt', h.el).value) || null, mst: $('#fMst', h.el).value.trim() || null,
-        dia_chi: $('#fDc', h.el).value.trim() || null };
-      if (!v.ten) { $('#fLoi', h.el).textContent = 'Cần nhập tên nhà cung cấp'; return; }
-      if (n.id) await api.sua('suppliers', 'id=eq.' + n.id, v); else await api.them('suppliers', v);
-      S.ncc = await api.doc('suppliers', 'select=id,ten,sdt,mst,dia_chi&order=ten');
-      h.dong(); bao('Đã lưu nhà cung cấp'); vDoiTuong(el);
-    });
-  };
+  const formKhach = (k) => hopKhach(k, () => veBang());
+  const formNcc = (n) => hopNcc(n, () => vDoiTuong(el));
   $('#loc', el).oninput = () => { clearTimeout(hen); hen = setTimeout(veBang, 250); };
   if ($('#them', el)) $('#them', el).onclick = () => (tab === 'kh' ? formKhach() : formNcc());
   await veBang();
@@ -872,8 +975,8 @@ async function vDanhMuc(el) {
   $('#loc', el).oninput = veBang; veBang();
   if ($('#them', el)) $('#them', el).onclick = () => (tab === 'hang' ? hopHang : hopDv)(null, () => vDanhMuc(el));
 }
-function hopHang(id, xong) {
-  const h0 = S.hang.find((h) => h.id === id) || { dvt: 'cái', gia_ban: 0 };
+function hopHang(id, xong, mau = {}) {
+  const h0 = S.hang.find((h) => h.id === id) || { dvt: 'cái', gia_ban: 0, ma: maMoi('PT', S.hang), ...mau };
   const h = hop(id ? 'Sửa phụ tùng' : 'Thêm phụ tùng, vật tư', `<div class="hang">
       <div><label>Mã</label><input id="ma" value="${esc(h0.ma || '')}"></div><div style="flex-basis:280px"><label>Tên</label><input id="ten" value="${esc(h0.ten || '')}"></div></div>
     <div class="hang" style="margin-top:8px"><div><label>Nhóm</label><input id="nhom" value="${esc(h0.nhom || '')}" placeholder="Dầu nhớt, Phanh, Vật tư..."></div>
@@ -885,13 +988,13 @@ function hopHang(id, xong) {
     const v = (k) => $('#' + k, h.el).value.trim();
     if (!v('ma') || !v('ten')) { bao('Cần nhập mã và tên', true); return; }
     const row = { ma: v('ma'), ten: v('ten'), nhom: v('nhom') || null, dvt: v('dvt') || 'cái', gia_ban: so(v('gb')), gia_si: v('gs') ? so(v('gs')) : null };
-    if (id) await api.sua('parts', 'id=eq.' + id, { ...row, ngung_ban: $('#ngung', h.el).checked }); else await api.them('parts', row);
+    const [r] = id ? await api.sua('parts', 'id=eq.' + id, { ...row, ngung_ban: $('#ngung', h.el).checked }) : await api.them('parts', row);
     S.hang = await api.doc('parts', 'select=id,ma,ten,dvt,nhom,gia_ban,gia_si,ton,ngung_ban&order=ten');
-    h.dong(); bao('Đã lưu'); xong();
+    h.dong(); bao('Đã lưu'); xong(S.hang.find((x) => x.id === r?.id));
   });
 }
-function hopDv(id, xong) {
-  const d0 = S.dv.find((d) => d.id === id) || { gia: 0 };
+function hopDv(id, xong, mau = {}) {
+  const d0 = S.dv.find((d) => d.id === id) || { gia: 0, ma: maMoi('DV', S.dv), ...mau };
   const kem = S.dvPt.filter((k) => k.service_id === id).map((k) => ({ ...k }));
   const h = hop(id ? 'Sửa dịch vụ' : 'Thêm dịch vụ sửa chữa', `<div class="hang">
       <div><label>Mã</label><input id="ma" value="${esc(d0.ma || '')}"></div><div style="flex-basis:280px"><label>Tên</label><input id="ten" value="${esc(d0.ten || '')}"></div></div>
@@ -919,7 +1022,7 @@ function hopDv(id, xong) {
     await api.xoa('service_parts', 'service_id=eq.' + sid);
     if (kem.length) await api.them('service_parts', kem.map((k) => ({ service_id: sid, part_id: k.part_id, sl: k.sl })));
     [S.dv, S.dvPt] = await Promise.all([api.doc('services', 'select=id,ma,ten,gia,nhom,ngung&order=ten'), api.doc('service_parts', 'select=service_id,part_id,sl')]);
-    h.dong(); bao('Đã lưu'); xong();
+    h.dong(); bao('Đã lưu'); xong(S.dv.find((x) => x.id === sid));
   });
 }
 

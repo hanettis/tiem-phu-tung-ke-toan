@@ -72,3 +72,20 @@ select t.ok((select count(*) = 2 from repair_orders where sdt = '0988777666'), '
 select t.ok((select count(*) = 1 from repair_order_lines l join repair_orders o on o.id = l.order_id
             where o.sdt = '0988777666' and l.loai = 'cong' and l.ten = 'Bơm hơi' and l.service_id is null), 'Ghi việc tự do (không có trong danh mục) thành tiền công');
 reset role;
+-- Bảng chi phí khi nhập hàng: số tiền gồm VAT hoặc chưa gồm VAT, cộng hết vào giá vốn (hộ kinh doanh)
+set role app_user;
+select t.la('a0000000-0000-0000-0000-000000000001');
+select public.receive_purchase(jsonb_build_object('hinh_thuc', 'tien_mat', 'lines', jsonb_build_array(
+    jsonb_build_object('part_id', (select id from parts where ma = 'LOC-GIO-01'), 'sl', 10, 'gia', 50000)),
+  'costs', jsonb_build_array(
+    jsonb_build_object('cost_type_id', (select id from cost_types where ten = 'Vận chuyển'), 'ten', 'Xe chở hàng', 'so_tien', 55000, 'gom_vat', true, 'vat_pct', 10),
+    jsonb_build_object('cost_type_id', (select id from cost_types where ten = 'Bốc xếp'), 'so_tien', 100000, 'gom_vat', false, 'vat_pct', 8))));
+select t.ok((select chi_phi = 163000 from purchases order by so desc limit 1), 'Chi phí nhập = tổng thành tiền (55.000 gồm VAT + 100.000 chưa VAT 8%)');
+select t.ok((select count(*) = 2 and sum(tien_vat) = 13000 and min(ten) = 'Bốc xếp' from purchase_costs
+            where purchase_id = (select id from purchases order by so desc limit 1)), 'Lưu chi tiết từng dòng chi phí, tách tiền VAT');
+select t.ok((select gia_tri_ton = 935000 + 500000 + 163000 from parts where ma = 'LOC-GIO-01'), 'Chi phí cộng vào giá vốn hàng nhập');
+select t.ok((select du_cuoi_ky from public.trial_balance(current_date - 5, current_date) where so_tk = '156')
+           = (select sum(gia_tri_ton) from parts), 'TK 156 vẫn bằng giá trị kho');
+select t.loi($$select public.receive_purchase('{"lines":[{"part_id":"20000000-0000-0000-0000-000000000001","sl":1,"gia":1}],"costs":[{"so_tien":-5}]}')$$,
+  'không được âm', 'Không nhận chi phí âm');
+reset role;
