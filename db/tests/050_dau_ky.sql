@@ -62,3 +62,13 @@ select t.ok(not exists (
     lateral regexp_matches(p.prosrc, '(update\s+\w+\s+set[^;]*;|delete\s+from\s+\w+\s*;)', 'gi') m
   where n.nspname in ('public','app') and m[1] !~* '\mwhere\M'),
   'Mọi câu UPDATE, DELETE trong hàm máy chủ đều có WHERE (Supabase chặn câu thiếu WHERE)');
+-- Số điện thoại khách chỉ giữ chữ số; nhập có khoảng trắng vẫn nhận ra khách cũ
+set role app_user;
+select t.la('a0000000-0000-0000-0000-000000000001');
+select public.create_repair_order('{"nhanh":true,"sdt":"0988 777 666","khach":"Anh Tư","lines":[{"loai":"cong","ten":"Vá săm","sl":1,"gia":20000}]}');
+select public.create_repair_order('{"nhanh":true,"sdt":"0988777666","lines":[{"loai":"cong","ten":"Bơm hơi","sl":1,"gia":5000}]}');
+select t.ok((select count(*) = 1 and min(ten) = 'Anh Tư' from customers where sdt = '0988777666'), 'Sửa nhanh có SĐT: lưu khách mới, lần sau nhận ra khách cũ');
+select t.ok((select count(*) = 2 from repair_orders where sdt = '0988777666'), 'Phiếu lưu SĐT chỉ gồm chữ số');
+select t.ok((select count(*) = 1 from repair_order_lines l join repair_orders o on o.id = l.order_id
+            where o.sdt = '0988777666' and l.loai = 'cong' and l.ten = 'Bơm hơi' and l.service_id is null), 'Ghi việc tự do (không có trong danh mục) thành tiền công');
+reset role;

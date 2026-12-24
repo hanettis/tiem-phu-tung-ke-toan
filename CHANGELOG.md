@@ -1,5 +1,13 @@
 # Lịch sử phiên bản
 
+## 2.3.0 · 24/12/2026
+- Tiếp nhận xe, sửa nhanh: chia 2 khối rõ ràng (khách hàng, xe / chi tiết báo giá). Bảng báo giá nhập theo dòng: thêm dòng, gõ tên để chọn dịch vụ hoặc phụ tùng, ghi tự do việc không có trong danh mục, sửa SL, đơn giá, cần làm / nên làm ngay trên dòng.
+- Phiếu đang báo giá: sửa, thêm, bỏ dòng trước khi khách xác nhận.
+- Gõ tên hoặc SĐT khách: hiện khách đã lưu, chọn là điền sẵn SĐT, tên, biển số. Khách mới có SĐT tự lưu vào danh mục. SĐT chỉ giữ chữ số để không trùng.
+- Mới: Danh mục đối tượng (khách hàng, nhà cung cấp): tìm, thêm, sửa. Khách gara tự áp giá sỉ khi bán quầy.
+- Nhập hàng: nhà cung cấp mới nhập đủ tên, SĐT, MST, địa chỉ là tự lưu; lần sau gõ tên, SĐT hoặc MST là tự điền.
+- Sửa tìm kiếm có chữ "Đ" hoa.
+
 ## 2.2.0 · 22/12/2026
 - Sửa lỗi "UPDATE requires a WHERE clause" khi lưu thông tin tiệm và cài đặt thuế trên Supabase.
 - Mục Tài khoản, cài đặt thành danh sách chức năng, bấm vào từng mục mới mở ra.

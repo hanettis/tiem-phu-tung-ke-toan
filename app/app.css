@@ -73,3 +73,16 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--nen)}
 .muc-cd:hover,.muc-cd:focus-visible{border-color:var(--xanh);background:var(--xanh-nhat)}
 .muc-cd b{font-size:16px;color:var(--xanh)}.muc-cd span{color:var(--mo);font-size:13px}
 #veCd{display:inline-block;margin-bottom:6px;color:var(--xanh);text-decoration:none}
+.hop-rong{width:min(1080px,100%)}
+.khoi{border:1px solid var(--vien);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff}
+.khoi-ct{background:var(--xanh-nhat);border-color:#c9dcf7}
+.khoi-dau{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:8px}
+.khoi-dau b{font-size:15px;color:var(--xanh)}
+@media (max-width:700px){.luoi-dong{overflow-x:auto;padding-bottom:200px;margin-bottom:-190px}}
+.luoi-dong table{background:#fff;border-radius:8px}
+.luoi-dong td{vertical-align:top}
+.luoi-dong .goiy ul{min-width:340px}
+.goiy-kh{position:relative}
+.goiy-kh ul{position:absolute;z-index:6;left:0;right:0;top:100%;min-width:280px;margin:2px 0 0;padding:4px;list-style:none;background:#fff;border:1px solid var(--vien);border-radius:8px;max-height:280px;overflow:auto;box-shadow:0 8px 24px #0002}
+.goiy-kh li{padding:7px 9px;border-radius:6px;cursor:pointer}
+.goiy-kh li:hover,.goiy-kh li.chon{background:var(--xanh-nhat)}

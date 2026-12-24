@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
     await pg.waitForSelector('nav.ben', { timeout: 5000 });
   };
   const moCd = async (muc) => { await pg.click('nav >> text=Tài khoản, cài đặt'); await pg.waitForSelector('.muc-cd'); await pg.click(`.muc-cd:has-text("${muc}")`); };
-  const pick = async (scope, text, choose) => { const i = pg.locator(scope + ' .goiy input').first(); await i.fill(text); await pg.waitForTimeout(150); await pg.locator(scope + ' .goiy li', { hasText: choose }).first().click(); };
+  const pick = async (scope, text, choose) => { const i = pg.locator(scope + ' .goiy input').last(); await i.fill(text); await pg.waitForTimeout(150); await pg.locator(scope + ' .goiy li', { hasText: choose }).first().click(); };
 
   await step('tạo Admin đầu tiên trên trang', async () => {
     await pg.goto('http://localhost:8787/app/?api=local'); await pg.waitForSelector('#fKT');
@@ -55,17 +55,23 @@ const { chromium } = require('playwright');
   });
   await step('tiếp nhận xe', async () => {
     await pg.click('nav >> text=Xưởng sửa chữa'); await pg.click('#tiepNhan');
-    await pg.fill('#bs', '59x1-123.45'); await pg.fill('#sdt', '0909111222'); await pg.fill('#kh', 'Anh Hùng'); await pg.fill('#mt', 'Phanh kêu, muốn thay nhớt');
+    await pg.fill('#sdt', '0909 111 222'); await pg.press('#sdt', 'Tab'); await pg.waitForSelector('#khTT >> text=Khách mới');
+    await pg.fill('#kh', 'Anh Hùng'); await pg.fill('#bs', '59x1-123.45'); await pg.fill('#mt', 'Phanh kêu, muốn thay nhớt');
     await pg.selectOption('#xang', '1/2');
     await pick('.hop', 'nhot', 'Thay nhớt'); await pick('.hop', 'phanh', 'Má phanh trước');
-    const t = await pg.locator('#tg').innerText(); if (t !== '310.000') throw new Error('tổng ' + t);
+    // dòng ghi tự do, không có trong danh mục
+    await pg.locator('.hop input[data-ten]').last().fill('Kiểm tra điện'); await pg.locator('.hop input[data-gia]').last().fill('40000');
+    const t = await pg.locator('#tg').innerText(); if (t !== '350.000') throw new Error('tổng ' + t);
+    if ((await pg.locator('.hop [data-nhan]').last().innerText()) !== 'Tiền công, việc khác') throw new Error('nhãn dòng tự do');
     await pg.click('#luu'); await pg.waitForSelector('.hop >> text=Khách xác nhận báo giá');
   });
   await step('khách từ chối má phanh, đồng ý còn lại', async () => {
-    await pg.locator('.hop tr', { hasText: 'Má phanh trước' }).locator('input[type=checkbox]').uncheck();
+    await pg.locator('.hop tr:has(input[value="Má phanh trước"]) input[type=checkbox]').uncheck();
+    await pg.locator('.hop tr:has(input[value="Kiểm tra điện"]) input[data-gia]').fill('30000');
+    const bt = await pg.locator('#bgTong').innerText(); if (bt !== '180.000') throw new Error('tổng báo giá ' + bt);
     await pg.click('#dy'); await pg.waitForSelector('.hop >> text=Giao thợ');
     if (!(await pg.locator('.hop', { hasText: 'Khách từ chối' }).count())) throw new Error('không thấy từ chối');
-    const tg = await pg.locator('.hop .tong').innerText(); if (!tg.includes('150.000')) throw new Error(tg);
+    const tg = await pg.locator('.hop .tong').innerText(); if (!tg.includes('180.000')) throw new Error(tg);
   });
   await step('giao thợ, bắt đầu sửa', async () => {
     await pg.selectOption('#tho', { label: 'Thợ Minh' }); await pg.click('#bd'); await pg.waitForSelector('.hop >> text=Kiểm tra chất lượng');
@@ -73,32 +79,55 @@ const { chromium } = require('playwright');
   await step('phát sinh vá săm, khách đồng ý', async () => {
     await pick('.hop', 'va', 'Vá săm'); await pg.waitForSelector('.hop >> text=chờ khách');
     await pg.click('#ps'); await pg.waitForSelector('.hop >> text=Kiểm tra chất lượng');
-    const tg = await pg.locator('.hop .tong').innerText(); if (!tg.includes('180.000')) throw new Error(tg);
+    const tg = await pg.locator('.hop .tong').innerText(); if (!tg.includes('210.000')) throw new Error(tg);
   });
   await step('QC đạt, thu tiền, hóa đơn bán hàng', async () => {
     await pg.click('#dat'); await pg.waitForSelector('#giao');
-    await pg.fill('#kt', '200000'); if ((await pg.inputValue('#thoi')) !== '20.000') throw new Error('thối ' + await pg.inputValue('#thoi'));
+    await pg.fill('#kt', '250000'); if ((await pg.inputValue('#thoi')) !== '40.000') throw new Error('thối ' + await pg.inputValue('#thoi'));
     await pg.click('#giao'); await pg.waitForSelector('#inHD');
     const s = await pg.locator('#inHD').innerText();
-    if (!s.includes('HÓA ĐƠN BÁN HÀNG') || !s.includes('180.000') || s.includes('Thuế GTGT') || !s.includes('Một trăm tám mươi nghìn đồng')) throw new Error(s.slice(0, 300));
+    if (!s.includes('HÓA ĐƠN BÁN HÀNG') || !s.includes('210.000') || !s.includes('Kiểm tra điện') || s.includes('Má phanh') || s.includes('Thuế GTGT') || !s.includes('Hai trăm mười nghìn đồng')) throw new Error(s.slice(0, 300));
     await pg.screenshot({ path: 'hoadon.png' }); await pg.click('.hop [data-dong]');
   });
   await step('sửa nhanh', async () => {
-    await pg.click('#suaNhanh'); await pick('.hop', 'va', 'Vá săm'); await pg.fill('#kt', '50000'); await pg.click('#luu');
+    await pg.click('#suaNhanh'); await pg.fill('#sdt', '0909111222'); await pg.press('#sdt', 'Tab'); await pg.waitForSelector('#khTT >> text=Khách cũ');
+    if ((await pg.inputValue('#kh')) !== 'Anh Hùng') throw new Error('không điền tên khách cũ');
+    await pick('.hop', 'va', 'Vá săm'); await pg.fill('#kt', '50000'); await pg.screenshot({ path: 'suanhanh.png' }); await pg.click('#luu');
     await pg.waitForSelector('#inHD >> text=30.000'); await pg.click('.hop [data-dong]');
   });
+  await step('danh mục đối tượng: khách tự lưu, thêm khách gara', async () => {
+    await pg.click('nav >> text=Danh mục đối tượng'); await pg.waitForSelector('#loc');
+    await pg.fill('#loc', '0909 111'); await pg.waitForSelector('#bang td:has-text("Anh Hùng")');
+    if (!(await pg.locator('#bang tr', { hasText: 'Anh Hùng' }).innerText()).includes('59X1-123.45')) throw new Error('chưa gắn xe');
+    await pg.click('#them'); await pg.fill('#fTen', 'Gara Minh Phát'); await pg.fill('#fSdt', '0911 222 333'); await pg.selectOption('#fLoai', 'gara');
+    await pg.click('#fLuu'); await pg.waitForSelector('#thongbao >> text=Đã lưu khách hàng');
+    await pg.click('#them'); await pg.fill('#fTen', 'Trùng số'); await pg.fill('#fSdt', '0911222333'); await pg.click('#fLuu');
+    await pg.waitForSelector('#fLoi >> text=Gara Minh Phát'); await pg.click('.hop [data-dong]');
+    await pg.click('.tab >> text=Nhà cung cấp'); await pg.waitForSelector('#them');
+  });
   await step('bán quầy giá sỉ', async () => {
-    await pg.click('nav >> text=Bán tại quầy'); await pg.selectOption('#lg', 'si');
+    await pg.click('nav >> text=Bán tại quầy'); await pg.fill('#kh', 'Gara Minh'); await pg.click('.goiy-kh li >> text=Gara Minh Phát');
+    if ((await pg.inputValue('#lg')) !== 'si' || (await pg.inputValue('#sdt')) !== '0911222333') throw new Error('chưa tự điền khách gara');
     await pick('.chinh', 'castrol', 'Nhớt Castrol'); await pick('.chinh', 'castrol', 'Nhớt Castrol');
     const t = await pg.locator('#tg').innerText(); if (t !== '220.000') throw new Error(t);
     await pg.click('#ban'); await pg.waitForSelector('#inHD >> text=220.000'); await pg.click('.hop [data-dong]');
   });
   await step('nhập hàng NCC mới', async () => {
-    await pg.click('nav >> text=Nhập hàng'); await pg.fill('#ncc', 'Đại lý Phát Đạt'); await pick('.chinh', 'phanh', 'Má phanh');
+    await pg.click('nav >> text=Nhập hàng'); await pg.fill('#ncc', 'Đại lý Phát Đạt'); await pg.press('#ncc', 'Tab');
+    await pg.waitForSelector('#nccTT >> text=Nhà cung cấp mới');
+    await pg.fill('#nccSdt', '028 3838 1234'); await pg.fill('#nccMst', '0301234567'); await pg.fill('#nccDc', '45 Trần Hưng Đạo');
+    await pick('.chinh', 'phanh', 'Má phanh');
     await pg.fill('[data-sl="0"]', '5'); await pg.locator('[data-sl="0"]').dispatchEvent('change');
     await pg.fill('[data-gia="0"]', '95000'); await pg.locator('[data-gia="0"]').dispatchEvent('change');
     await pg.fill('#cp', '25000'); await pg.click('#luu'); await pg.waitForSelector('#thongbao >> text=Đã nhập kho');
     await pg.waitForSelector('text=Đại lý Phát Đạt');
+  });
+  await step('nhập hàng lần sau: NCC cũ tự điền thông tin', async () => {
+    await pg.fill('#ncc', 'phát đạt'); await pg.click('.goiy-kh li >> text=Đại lý Phát Đạt');
+    if ((await pg.inputValue('#nccMst')) !== '0301234567' || (await pg.inputValue('#nccDc')) !== '45 Trần Hưng Đạo' || (await pg.inputValue('#nccSdt')) !== '02838381234')
+      throw new Error('chưa tự điền NCC');
+    await pg.click('nav >> text=Danh mục đối tượng'); await pg.click('.tab >> text=Nhà cung cấp');
+    await pg.waitForSelector('#bang td:has-text("0301234567")');
   });
   await step('thêm phụ tùng và dịch vụ kèm vật tư', async () => {
     await pg.click('nav >> text=Hàng hóa, dịch vụ'); await pg.click('#them');
