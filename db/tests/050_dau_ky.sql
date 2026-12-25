@@ -89,3 +89,23 @@ select t.ok((select du_cuoi_ky from public.trial_balance(current_date - 5, curre
 select t.loi($$select public.receive_purchase('{"lines":[{"part_id":"20000000-0000-0000-0000-000000000001","sl":1,"gia":1}],"costs":[{"so_tien":-5}]}')$$,
   'không được âm', 'Không nhận chi phí âm');
 reset role;
+-- Đang sửa vẫn bỏ được dòng: phụ tùng đã xuất nhập lại kho, không tính tiền
+set role app_user;
+select t.la('a0000000-0000-0000-0000-000000000001');
+select public.create_repair_order(jsonb_build_object('bien_so', '59K1-777.77', 'khach', 'Anh Bảy', 'lines', jsonb_build_array(
+  jsonb_build_object('loai', 'pt', 'part_id', (select id from parts where ma = 'LOC-GIO-01'), 'sl', 2, 'gia', 90000),
+  jsonb_build_object('loai', 'cong', 'ten', 'Công thay lọc', 'sl', 1, 'gia', 30000)))) as bd \gset
+select public.confirm_quote(:'bd', 'tai_cho', '{}');
+select ton as ton0 from parts where ma = 'LOC-GIO-01' \gset
+select public.start_repair(:'bd', null);
+select t.ok((select ton from parts where ma = 'LOC-GIO-01') = :ton0 - 2, 'Bắt đầu sửa xuất 2 lọc gió');
+select public.remove_repair_line((select id from repair_order_lines where order_id = :'bd' and loai = 'pt'), 'Khách đổi ý');
+select t.ok((select ton from parts where ma = 'LOC-GIO-01') = :ton0, 'Bỏ dòng thì nhập lại kho');
+select t.ok((select pt = 0 and cong = 30000 from public.order_totals(:'bd')), 'Dòng bị bỏ không tính tiền');
+select t.ok((select du_cuoi_ky from public.trial_balance(current_date - 5, current_date) where so_tk = '156')
+           = (select sum(gia_tri_ton) from parts), 'TK 156 vẫn bằng giá trị kho sau khi bỏ dòng');
+select t.loi(format($$select public.remove_repair_line(%L)$$, (select id from repair_order_lines where order_id = :'bd' and loai = 'pt')), 'đã bỏ', 'Không bỏ một dòng hai lần');
+select public.cancel_repair_order(:'bd', 'thử hủy');
+select t.ok((select ton from parts where ma = 'LOC-GIO-01') = :ton0 and (select du_cuoi_ky from public.trial_balance(current_date - 5, current_date) where so_tk = '156')
+           = (select sum(gia_tri_ton) from parts), 'Hủy phiếu sau khi bỏ dòng: kho và sổ vẫn khớp');
+reset role;

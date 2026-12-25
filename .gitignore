@@ -1,2 +1,3 @@
 tests/web/fail-*.png
 tests/web/*.png
+tests/web/demo/

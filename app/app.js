@@ -2,7 +2,7 @@
 import * as api from './api.js';
 import { docTien } from '../src/core/doc-so.js';
 
-const PHIEN_BAN = '2.4.0';
+const PHIEN_BAN = '2.5.0';
 const $ = (s, g = document) => g.querySelector(s);
 const $$ = (s, g = document) => [...g.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -213,7 +213,7 @@ function oTim(o, { dichVu = true, phuTung = true, chon, themMoi = true }) {
     i = 0; veDs();
   };
   input.addEventListener('input', () => { if (input.value.trim()) loc(input.value); else { ds = []; veDs(); } });
-  input.addEventListener('focus', () => { if (!input.value.trim()) loc(''); });
+  input.addEventListener('click', () => { if (!input.value.trim()) loc(''); });
   nutXo(o, input, () => (ul.hidden ? loc('') : (ds = [], veDs())));
   const lay = (k) => {
     const m = ds[k]; if (!m) return;
@@ -258,7 +258,7 @@ function goiyKhach(inputs, chon) {
       }, q ? 200 : 0);
     };
     input.addEventListener('input', () => { const q = input.value.trim(); if (q) tim(q); else { ds = []; veDs(); } });
-    input.addEventListener('focus', () => { if (!input.value.trim()) tim(''); });
+    input.addEventListener('click', () => { if (!input.value.trim()) tim(''); });
     nutXo(o, input, () => (ul.hidden ? tim('') : (ds = [], veDs())));
     const lay = (n) => {
       const k = ds[n]; if (!k) return; ds = []; veDs();
@@ -287,7 +287,7 @@ function goiyDs(inputs, tim, veMuc, chon, them) {
       : `<li data-k="${n}" class="${n === i ? 'chon' : ''}">${veMuc(x)}</li>`).join(''); ul.hidden = !ds.length; };
     const mo = (q) => { ds = tim(q); if (them) ds.push({ __them: true, q }); i = 0; veDs(); };
     input.addEventListener('input', () => { const q = input.value.trim(); if (q) mo(q); else { ds = []; veDs(); } });
-    input.addEventListener('focus', () => { if (!input.value.trim()) mo(''); });
+    input.addEventListener('click', () => { if (!input.value.trim()) mo(''); });
     nutXo(o, input, () => (ul.hidden ? mo('') : (ds = [], veDs())));
     const lay = (n) => { const x = ds[n]; if (!x) return; ds = []; veDs(); if (x.__them) them.lam(input.value.trim()); else chon(x); };
     input.addEventListener('keydown', (e) => {
@@ -343,16 +343,15 @@ function luoiDong(host, dong, { chon = false, onDoi = () => {} } = {}) {
   const nhan = (d) => d.part_id ? `Phụ tùng${S.hang.find((h) => h.id === d.part_id) ? ' · tồn ' + Number(S.hang.find((h) => h.id === d.part_id).ton) : ''}`
     : d.service_id ? 'Dịch vụ' : d.ten.trim() ? 'Tiền công, việc khác' : '';
   const ve = (focus) => {
-    host.innerHTML = `<div class="luoi-dong"><table><tr>${chon ? '<th title="Bỏ dấu ở dòng khách không đồng ý">Khách<br>đồng ý</th>' : ''}<th>#</th><th style="min-width:240px">Nội dung</th>
-      <th class="so">SL</th><th class="so">Đơn giá</th><th class="so">Thành tiền</th><th></th><th></th></tr>
-      ${dong.map((d, k) => `<tr>${chon ? `<td style="text-align:center"><input type="checkbox" data-dy="${k}" ${d.dy === false ? '' : 'checked'} style="width:auto"></td>` : ''}
+    host.innerHTML = `<div class="luoi-dong"><table><tr><th>#</th><th style="min-width:240px">Nội dung</th>
+      <th class="so">SL</th><th class="so">Đơn giá</th><th class="so">Thành tiền</th><th></th></tr>
+      ${dong.map((d, k) => `<tr>
         <td class="mo">${k + 1}</td>
         <td><div class="goiy"><input data-ten="${k}" value="${esc(d.ten)}" placeholder="Gõ tên dịch vụ, phụ tùng, hoặc ghi việc khác" autocomplete="off"></div>
           <span class="mo" data-nhan="${k}">${nhan(d)}</span></td>
         <td class="so"><input data-sl="${k}" value="${Number(d.sl)}" style="width:64px;text-align:right" inputmode="decimal"></td>
         <td class="so"><input data-gia="${k}" value="${d.gia ? tien(d.gia) : ''}" placeholder="0" style="width:110px;text-align:right" inputmode="numeric"></td>
         <td class="so" data-tt="${k}">${tien(Math.round(d.sl * d.gia))}</td>
-        <td><select data-bb="${k}" style="width:auto"><option value="1">Cần làm</option><option value="0" ${d.bat_buoc === false ? 'selected' : ''}>Nên làm</option></select></td>
         <td><button class="nut nho do" data-xoa="${k}" title="Bỏ dòng">✕</button></td></tr>`).join('')}</table></div>
       <button class="nut" data-them style="margin-top:6px">+ Thêm dòng</button>`;
     $$('[data-ten]', host).forEach((i) => {
@@ -371,8 +370,6 @@ function luoiDong(host, dong, { chon = false, onDoi = () => {} } = {}) {
       i.onblur = () => { i.value = dong[i.dataset.gia].gia ? tien(dong[i.dataset.gia].gia) : ''; };
       i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); them(); } };
     });
-    $$('[data-bb]', host).forEach((c) => (c.onchange = () => { dong[c.dataset.bb].bat_buoc = c.value === '1'; }));
-    $$('[data-dy]', host).forEach((c) => (c.onchange = () => { dong[c.dataset.dy].dy = c.checked; onDoi(); }));
     $$('[data-xoa]', host).forEach((b) => (b.onclick = () => { dong.splice(+b.dataset.xoa, 1); if (!dong.length) dong.push(trong()); ve(); onDoi(); }));
     $('[data-them]', host).onclick = them;
     if (focus != null) $(`[data-ten="${focus}"]`, host)?.focus();
@@ -419,6 +416,7 @@ function theXe(o) {
   return `<div class="phieu" data-don="${o.id}" tabindex="0"><b>${esc(o.bien_so || 'Sửa nhanh')}</b> <span class="nhan ${TT[o.trang_thai][1]}">${TT[o.trang_thai][0]}</span>
     <div>${esc(o.khach || 'Khách lẻ')} ${o.sdt ? '· ' + esc(o.sdt) : ''}</div>
     <div class="mo">${esc(o.so)} · ${gio(o.ngay_nhan)}${tho ? ' · thợ ' + esc(tho.ho_ten) : ''}</div>
+    ${o.hen_xong && !['da_giao', 'huy'].includes(o.trang_thai) ? `<div><span class="nhan ${new Date(o.hen_xong) < new Date() && o.trang_thai !== 'hoan_thanh' ? 'do' : 'vang'}">Hẹn lấy ${gio(o.hen_xong)}</span></div>` : ''}
     ${o.mo_ta ? `<div class="mo">${esc(o.mo_ta)}</div>` : ''}</div>`;
 }
 
@@ -511,28 +509,32 @@ async function moPhieu(id, xong) {
     co('xem:hoadon') ? api.doc('invoices', `select=id&repair_order_id=eq.${id}`) : Promise.resolve([]),
   ]);
   const choKhach = dong.filter((d) => d.phat_sinh && d.dong_y === null);
-  const trangDong = (d) => d.dong_y === false ? '<span class="nhan do">Khách từ chối</span>'
+  const trangDong = (d) => d.dong_y === false ? '<span class="nhan do">Đã bỏ</span>'
     : d.phat_sinh && d.dong_y === null ? '<span class="nhan vang">Phát sinh, chờ khách</span>'
-    : d.phat_sinh ? '<span class="nhan xanh">Phát sinh, khách đồng ý</span>'
-    : o.trang_thai === 'bao_gia' ? (d.bat_buoc ? '<span class="nhan">Cần làm</span>' : '<span class="nhan">Nên làm</span>') : '';
+    : d.phat_sinh ? '<span class="nhan xanh">Phát sinh</span>' : '';
   const suaBG = o.trang_thai === 'bao_gia' && co('xem:xuong');
-  const coChon = o.trang_thai === 'bao_gia' || choKhach.length;
+  const dangSua = ['da_duyet', 'dang_sua'].includes(o.trang_thai) && co('xem:xuong');
+  const coChon = choKhach.length;
+  const henVal = (x) => { if (!x) return ''; const d = new Date(x); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
   const tho = S.nv.filter((n) => !n.nghi_viec && (n.role === 'tho' || n.cong_viec === 'tho'));
   const h = hop(`${o.so} · ${o.bien_so || 'Sửa nhanh'}`, `
     <p><span class="nhan ${TT[o.trang_thai][1]}">${TT[o.trang_thai][0]}</span> ${esc(o.khach || 'Khách lẻ')} ${o.sdt ? '· ' + esc(o.sdt) : ''}
-      ${o.km ? '· ' + tien(o.km) + ' km' : ''} <span class="mo">· nhận lúc ${gio(o.ngay_nhan)}</span></p>
+      ${o.km ? '· ' + tien(o.km) + ' km' : ''} <span class="mo">· nhận lúc ${gio(o.ngay_nhan)}</span>
+      ${o.hen_xong && !['bao_gia'].includes(o.trang_thai) ? `<span class="nhan vang">Hẹn lấy xe ${gio(o.hen_xong)}</span>` : ''}</p>
     ${o.mo_ta ? `<p class="mo">Khách tả: ${esc(o.mo_ta)}</p>` : ''}
     ${o.kiem_tra && (o.kiem_tra.xang || o.kiem_tra.tinh_trang || o.kiem_tra.do_de_lai) ? `<p class="mo">Kiểm tra xe: ${esc([o.kiem_tra.xang && 'xăng ' + o.kiem_tra.xang, o.kiem_tra.tinh_trang, o.kiem_tra.do_de_lai && 'để lại: ' + o.kiem_tra.do_de_lai].filter(Boolean).join(' · '))}</p>` : ''}
-    ${suaBG ? `<div id="bgSua"></div><p style="text-align:right"><span class="tong">Tổng khách đồng ý: <span id="bgTong">0</span> đ</span></p>
-      <div style="display:flex;justify-content:flex-end" class="khong-in"><button class="nut" id="bgLuu">Lưu báo giá</button></div>` : `
+    ${suaBG ? `<p class="mo khong-in">Khách muốn bớt việc thì bấm ✕ ở dòng đó, đổi số lượng, giá ngay trên bảng rồi lưu lại.</p>
+      <div id="bgSua"></div><p style="text-align:right"><span class="tong">Tổng báo giá: <span id="bgTong">0</span> đ</span></p>
+      <div style="display:flex;justify-content:flex-end;gap:8px" class="khong-in"><button class="nut" id="bgIn">In báo giá</button><button class="nut" id="bgLuu">Lưu sửa phiếu</button></div>` : `
     <table><tr>${coChon ? '<th>Khách đồng ý</th>' : ''}<th>Nội dung</th><th class="so">SL</th><th class="so">Đơn giá</th><th class="so">Thành tiền</th><th></th></tr>
       ${dong.map((d) => `<tr style="${d.dong_y === false ? 'opacity:.55;text-decoration:line-through' : ''}">
         ${coChon ? `<td>${o.trang_thai === 'bao_gia' || (d.phat_sinh && d.dong_y === null) ? `<input type="checkbox" data-dy="${d.id}" checked style="width:auto">` : ''}</td>` : ''}
         <td>${d.loai === 'cong' ? '🔧 ' : ''}${esc(d.ten)}</td><td class="so">${Number(d.sl)}</td><td class="so">${tien(d.gia)}</td>
-        <td class="so">${tien(d.sl * d.gia)}</td><td>${trangDong(d)}</td></tr>`).join('')}</table>
+        <td class="so">${tien(d.sl * d.gia)}</td><td>${trangDong(d)}${dangSua && d.dong_y !== false && !(d.phat_sinh && d.dong_y === null)
+          ? ` <button class="nut nho do khong-in" data-bo="${d.id}" title="Bỏ dòng này">Bỏ</button>` : ''}</td></tr>`).join('')}</table>
     <p style="text-align:right">${t.gg ? `Giảm giá ${tien(t.gg)} · ` : ''}${t.vat ? `Thuế GTGT ${tien(t.vat)} · ` : ''}<span class="tong">Tổng ${tien(t.tong)} đ</span></p>`}
-    ${['da_duyet', 'dang_sua'].includes(o.trang_thai) && co('xem:xuong') ? `<div class="goiy khong-in"><label>${o.trang_thai === 'bao_gia' ? 'Thêm vào báo giá' : 'Thêm việc phát sinh (cần khách đồng ý)'}</label>
-      <input placeholder="Gõ tên dịch vụ hoặc phụ tùng" autocomplete="off"></div>` : ''}
+    ${dangSua ? `<div class="goiy khong-in"><label>Thêm việc phát sinh (đã hỏi khách)</label>
+      <input placeholder="Gõ tên dịch vụ hoặc phụ tùng, bấm ▾ để xem danh sách" autocomplete="off"></div>` : ''}
     <div class="the khong-in" style="margin-top:12px" id="viec"></div>
     <details><summary class="mo">Nhật ký hồ sơ (${ev.length})</summary><ul class="mo">${ev.map((x) => `<li>${gio(x.luc)} · ${esc(x.noi_dung)}${x.staff_id ? ' · ' + esc((S.nv.find((n) => n.id === x.staff_id) || {}).ho_ten || '') : ''}</li>`).join('')}</ul></details>
     <div class="cuoi"><button class="nut" data-dong>Đóng</button></div>`);
@@ -540,7 +542,7 @@ async function moPhieu(id, xong) {
   const chonId = (dk) => $$('[data-dy]', h.el).filter((c) => c.checked === dk).map((c) => c.dataset.dy);
   // Báo giá sửa trên bảng: lưu lại các dòng đã đổi, thêm, bỏ
   const bg = suaBG ? dong.map((d) => ({ id: d.id, loai: d.loai, part_id: d.part_id, service_id: d.service_id, ten: d.ten, sl: Number(d.sl), gia: d.gia,
-    bat_buoc: d.bat_buoc, dy: true, cu: JSON.stringify([d.ten, Number(d.sl), d.gia, d.bat_buoc]) })) : [];
+    bat_buoc: true, dy: true, cu: JSON.stringify([d.ten, Number(d.sl), d.gia]) })) : [];
   const luuBG = async () => {
     const { ds, loi } = dongHopLe(bg);
     if (loi) throw new Error(loi);
@@ -551,38 +553,45 @@ async function moPhieu(id, xong) {
     let stt = Math.max(0, ...dong.map((d) => d.stt));
     for (const d of ds) {
       if (d.id) {
-        if (JSON.stringify([d.ten, d.sl, d.gia, d.bat_buoc]) !== d.cu) await api.sua('repair_order_lines', 'id=eq.' + d.id, { ten: d.ten.trim(), sl: d.sl, gia: d.gia, bat_buoc: d.bat_buoc !== false });
+        if (JSON.stringify([d.ten, d.sl, d.gia]) !== d.cu) await api.sua('repair_order_lines', 'id=eq.' + d.id, { ten: d.ten.trim(), sl: d.sl, gia: d.gia });
       } else {
         const [r] = await api.them('repair_order_lines', { order_id: id, stt: ++stt, loai: d.part_id ? 'pt' : 'cong', part_id: d.part_id || null,
-          service_id: d.service_id || null, ten: d.ten.trim(), sl: d.sl, gia: d.gia, bat_buoc: d.bat_buoc !== false });
+          service_id: d.service_id || null, ten: d.ten.trim(), sl: d.sl, gia: d.gia });
         d.id = r.id;
       }
     }
-    return ds.filter((d) => d.dy === false).map((d) => d.id);
+    return ds;
   };
   if (suaBG) {
-    const tongBG = () => { $('#bgTong', h.el).textContent = tien(Math.round(tongDong(bg.filter((d) => d.dy !== false)) * (1 + Number(o.vat || 0) / 100))); };
-    luoiDong($('#bgSua', h.el), bg, { chon: true, onDoi: tongBG }); tongBG();
-    $('#bgLuu', h.el).onclick = (e) => lam(e.target, async () => { await luuBG(); bao('Đã lưu báo giá'); lai(); });
+    const tongBG = () => { $('#bgTong', h.el).textContent = tien(Math.round(tongDong(bg) * (1 + Number(o.vat || 0) / 100))); };
+    luoiDong($('#bgSua', h.el), bg, { onDoi: tongBG }); tongBG();
+    $('#bgLuu', h.el).onclick = (e) => lam(e.target, async () => { await luuBG(); bao('Đã lưu phiếu'); lai(); });
+    $('#bgIn', h.el).onclick = (e) => lam(e.target, async () => { const ds = await luuBG(); inBaoGia(o, ds); });
   }
   const goiY = $('.goiy', h.el);
   if (goiY) oTim(goiY, { chon: (m) => lam(null, async () => {
     const stt = Math.max(0, ...dong.map((d) => d.stt)) + 1;
-    await api.them('repair_order_lines', dongTuMuc(m).map((d, k) => ({ order_id: id, stt: stt + k, loai: d.loai, part_id: d.part_id || null,
+    const moi = await api.them('repair_order_lines', dongTuMuc(m).map((d, k) => ({ order_id: id, stt: stt + k, loai: d.loai, part_id: d.part_id || null,
       service_id: d.service_id || null, ten: d.ten, sl: d.sl, gia: d.gia })));
-    lai();
+    await api.rpc('confirm_extras', { p_order: id, p_kenh: 'tại chỗ', p_dong_y: moi.map((x) => x.id), p_tu_choi: [] });
+    bao('Đã thêm ' + m.x.ten); lai();
   }) });
   const viec = $('#viec', h.el);
   const kenh = `<select id="kenh" style="max-width:160px"><option value="tai_cho">Tại chỗ</option><option value="dien_thoai">Gọi điện</option><option value="zalo">Zalo</option></select>`;
   if (o.trang_thai === 'bao_gia') {
-    viec.innerHTML = `<b>Khách xác nhận báo giá</b><p class="mo">Bỏ dấu ở việc khách không đồng ý. Việc bị bỏ không tính tiền, không xuất kho.</p>
-      <div class="hang"><div style="flex:0 0 auto">${kenh}</div><div style="flex:0 0 auto"><button class="nut chinh-nut" id="dy">Khách đồng ý</button></div>
-      <div style="flex:0 0 auto"><button class="nut" id="dyl">Khách đồng ý, sửa luôn</button></div>
-      ${co('huy') ? '<div style="flex:0 0 auto"><button class="nut do" id="huy">Hủy phiếu</button></div>' : ''}</div>`;
+    viec.innerHTML = `<b>Khách đồng ý giá thì giao thợ, hẹn giờ lấy xe</b>
+      <div class="hang"><div><label>Thợ sửa</label><select id="tho"><option value="">Chọn thợ</option>
+        ${tho.map((n) => `<option value="${n.id}" ${n.id === o.tho_id ? 'selected' : ''}>${esc(n.ho_ten)}</option>`).join('')}</select></div>
+        <div><label>Hẹn khách lấy xe</label><input type="datetime-local" id="hen" value="${henVal(o.hen_xong)}"></div></div>
+      <div class="hang" style="margin-top:8px"><div style="flex:0 0 auto"><button class="nut chinh-nut" id="dyl">Khách đồng ý, bắt đầu sửa</button></div>
+      <div style="flex:0 0 auto"><button class="nut" id="dy">Khách đồng ý, sửa sau</button></div>
+      ${co('huy') ? '<div style="flex:0 0 auto"><button class="nut do" id="huy">Khách không sửa, hủy phiếu</button></div>' : ''}</div>`;
     const dy = async (luon) => {
-      const tuChoi = suaBG ? await luuBG() : chonId(false);
-      await api.rpc('confirm_quote', { p_order: id, p_kenh: $('#kenh', h.el).value, p_tu_choi: tuChoi });
-      if (luon) await api.rpc('start_repair', { p_order: id, p_tho: o.tho_id });
+      if (suaBG) await luuBG();
+      const hen = $('#hen', h.el).value, thoId = $('#tho', h.el).value || null;
+      if (hen || thoId) await api.sua('repair_orders', 'id=eq.' + id, { hen_xong: hen ? new Date(hen).toISOString() : null, tho_id: thoId });
+      await api.rpc('confirm_quote', { p_order: id, p_kenh: 'tại chỗ', p_tu_choi: [] });
+      if (luon) await api.rpc('start_repair', { p_order: id, p_tho: thoId });
       lai();
     };
     $('#dy', h.el).onclick = (e) => lam(e.target, () => dy(false));
@@ -590,13 +599,19 @@ async function moPhieu(id, xong) {
   } else if (o.trang_thai === 'da_duyet') {
     viec.innerHTML = `<b>Giao thợ, bắt đầu sửa</b><div class="hang"><div><select id="tho"><option value="">Chọn thợ</option>
       ${tho.map((n) => `<option value="${n.id}" ${n.id === o.tho_id ? 'selected' : ''}>${esc(n.ho_ten)}</option>`).join('')}</select></div>
+      <div><input type="datetime-local" id="hen" value="${henVal(o.hen_xong)}" title="Hẹn khách lấy xe"></div>
       <div style="flex:0 0 auto"><button class="nut chinh-nut" id="bd">Bắt đầu sửa, xuất kho</button></div>
       ${co('huy') ? '<div style="flex:0 0 auto"><button class="nut do" id="huy">Hủy phiếu</button></div>' : ''}</div>`;
-    $('#bd', h.el).onclick = (e) => lam(e.target, async () => { await api.rpc('start_repair', { p_order: id, p_tho: $('#tho', h.el).value || null }); lai(); });
+    $('#bd', h.el).onclick = (e) => lam(e.target, async () => {
+      const hen = $('#hen', h.el).value;
+      await api.sua('repair_orders', 'id=eq.' + id, { hen_xong: hen ? new Date(hen).toISOString() : null });
+      await api.rpc('start_repair', { p_order: id, p_tho: $('#tho', h.el).value || null }); lai();
+    });
   } else if (o.trang_thai === 'dang_sua') {
     viec.innerHTML = choKhach.length ? `<b>Có ${choKhach.length} dòng phát sinh chờ khách</b><p class="mo">Bỏ dấu ở dòng khách không đồng ý.</p>
         <div class="hang"><div style="flex:0 0 auto">${kenh}</div><div style="flex:0 0 auto"><button class="nut chinh-nut" id="ps">Ghi nhận ý khách</button></div></div>`
-      : `<b>Kiểm tra chất lượng</b><div class="hang"><div><input id="qcg" placeholder="Ghi chú: chạy thử, phanh, đèn..."></div>
+      : `<div class="hang" style="margin-bottom:8px"><div><label>Hẹn khách lấy xe</label><input type="datetime-local" id="hen" value="${henVal(o.hen_xong)}"></div></div>
+        <b>Kiểm tra chất lượng</b><div class="hang"><div><input id="qcg" placeholder="Ghi chú: chạy thử, phanh, đèn..."></div>
         <div style="flex:0 0 auto"><label style="display:inline"><input type="checkbox" id="ct" checked style="width:auto"> Đã chạy thử</label></div>
         <div style="flex:0 0 auto"><button class="nut chinh-nut" id="dat">Đạt</button></div><div style="flex:0 0 auto"><button class="nut do" id="kdat">Không đạt</button></div></div>`;
     if (choKhach.length) {
@@ -631,10 +646,39 @@ async function moPhieu(id, xong) {
     viec.innerHTML = `<b>Đã giao xe lúc ${gio(o.giao_luc)}</b> ${hd[0] ? '<button class="nut" id="xhd">Xem hóa đơn</button>' : ''}`;
     if (hd[0]) $('#xhd', h.el).onclick = () => { h.dong(); xemHoaDon(hd[0].id); };
   } else viec.remove();
+  if (o.trang_thai === 'dang_sua' && $('#hen', h.el)) $('#hen', h.el).onchange = (e) => lam(null, async () => {
+    await api.sua('repair_orders', 'id=eq.' + id, { hen_xong: e.target.value ? new Date(e.target.value).toISOString() : null }); bao('Đã lưu giờ hẹn'); xong && xong();
+  });
+  $$('[data-bo]', h.el).forEach((b) => (b.onclick = () => {
+    const d = dong.find((x) => x.id === b.dataset.bo);
+    const ly = prompt(`Bỏ "${d.ten}" khỏi phiếu? Ghi lý do (vd: khách đổi ý)${d.da_xuat ? '. Phụ tùng sẽ được nhập lại kho.' : ''}`, 'Khách đổi ý');
+    if (ly === null) return;
+    lam(b, async () => { await api.rpc('remove_repair_line', { p_line: d.id, p_ly_do: ly }); bao('Đã bỏ ' + d.ten); lai(); });
+  }));
   if ($('#huy', h.el)) $('#huy', h.el).onclick = (e) => {
     const ly = prompt('Lý do hủy phiếu?'); if (!ly) return;
     lam(e.target, async () => { await api.rpc('cancel_repair_order', { p_order: id, p_ly_do: ly }); lai(); });
   };
+}
+
+function inBaoGia(o, ds) {
+  const tong = tongDong(ds), vat = Math.round(tong * Number(o.vat || 0) / 100);
+  const h = hop('Báo giá sửa chữa', `<div class="hoadon" id="inBG">
+      <div><b>${esc(S.cai.ten_tiem || '')}</b><br><span class="mo">${esc(S.cai.dia_chi || '')}${S.cai.sdt ? ' · ĐT ' + esc(S.cai.sdt) : ''}</span></div>
+      <h2>BÁO GIÁ SỬA CHỮA</h2>
+      <p class="giua mo">Số ${esc(o.so)} · Ngày ${ngay(new Date())}</p>
+      <p>Khách hàng: <b>${esc(o.khach || 'Khách lẻ')}</b>${o.sdt ? ' · ' + esc(o.sdt) : ''}<br>Biển số: <b>${esc(o.bien_so || '')}</b>${o.km ? ' · ' + tien(o.km) + ' km' : ''}
+        ${o.mo_ta ? '<br>Tình trạng: ' + esc(o.mo_ta) : ''}</p>
+      <table><tr><th>STT</th><th>Nội dung</th><th class="so">SL</th><th class="so">Đơn giá</th><th class="so">Thành tiền</th></tr>
+        ${ds.map((d, k) => `<tr><td>${k + 1}</td><td>${esc(d.ten)}</td><td class="so">${Number(d.sl)}</td><td class="so">${tien(d.gia)}</td><td class="so">${tien(Math.round(d.sl * d.gia))}</td></tr>`).join('')}
+        ${vat ? `<tr><td colspan="4" class="so">Thuế GTGT</td><td class="so">${tien(vat)}</td></tr>` : ''}
+        <tr><td colspan="4" class="so"><b>Tổng cộng</b></td><td class="so"><b>${tien(tong + vat)}</b></td></tr></table>
+      <p>Bằng chữ: <i>${esc(docTien(tong + vat))}</i></p>
+      <p class="mo">Giá có thể thay đổi nếu phát sinh thêm hư hỏng khi tháo xe; tiệm sẽ báo khách trước khi làm thêm.</p>
+      <div class="hang giua" style="margin-top:30px"><div><b>Khách hàng đồng ý</b><br><span class="mo">(ký, ghi rõ họ tên)</span></div>
+        <div><b>Người lập báo giá</b><br><span class="mo">(ký, ghi rõ họ tên)</span></div></div></div>
+    <div class="cuoi khong-in"><button class="nut" data-dong>Đóng</button><button class="nut chinh-nut" id="in">In</button></div>`);
+  $('#in', h.el).onclick = () => window.print();
 }
 
 // ===== HÓA ĐƠN =====

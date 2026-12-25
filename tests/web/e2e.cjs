@@ -62,36 +62,45 @@ const { chromium } = require('playwright');
     // dòng ghi tự do, không có trong danh mục
     await pg.locator('.hop input[data-ten]').last().fill('Kiểm tra điện'); await pg.locator('.hop input[data-gia]').last().fill('40000');
     const t = await pg.locator('#tg').innerText(); if (t !== '350.000') throw new Error('tổng ' + t);
-    if ((await pg.locator('.hop [data-nhan]').last().innerText()) !== 'Tiền công, việc khác') throw new Error('nhãn dòng tự do');
-    await pg.click('#luu'); await pg.waitForSelector('.hop >> text=Khách xác nhận báo giá');
+    if ((await pg.locator('.hop [data-nhan]').last().innerText()) !== 'Tiền công, việc khác') throw new Error('nhãn dòng tự do'); await pg.evaluate(() => document.querySelectorAll('#thongbao > *').forEach((x) => x.remove())); await pg.screenshot({ path: 'demo/1-tiep-nhan.png' });
+    await pg.click('#luu'); await pg.waitForSelector('.hop >> text=Khách đồng ý giá thì giao thợ'); await pg.evaluate(() => document.querySelectorAll('#thongbao > *').forEach((x) => x.remove())); await pg.screenshot({ path: 'demo/2-bao-gia-vua-luu.png' });
+    if (await pg.locator('.hop >> text=Nên làm').count()) throw new Error('còn cột Nên làm');
   });
-  await step('khách từ chối má phanh, đồng ý còn lại', async () => {
-    await pg.locator('.hop tr:has(input[value="Má phanh trước"]) input[type=checkbox]').uncheck();
+  await step('khách xem báo giá, bớt má phanh, in báo giá', async () => {
+    await pg.locator('.hop tr:has(input[value="Má phanh trước"]) [data-xoa]').click();
     await pg.locator('.hop tr:has(input[value="Kiểm tra điện"]) input[data-gia]').fill('30000');
-    const bt = await pg.locator('#bgTong').innerText(); if (bt !== '180.000') throw new Error('tổng báo giá ' + bt);
-    await pg.click('#dy'); await pg.waitForSelector('.hop >> text=Giao thợ');
-    if (!(await pg.locator('.hop', { hasText: 'Khách từ chối' }).count())) throw new Error('không thấy từ chối');
+    const bt = await pg.locator('#bgTong').innerText(); if (bt !== '180.000') throw new Error('tổng báo giá ' + bt); await pg.evaluate(() => document.querySelectorAll('#thongbao > *').forEach((x) => x.remove())); await pg.screenshot({ path: 'demo/3-khach-bot-viec.png' });
+    await pg.click('#bgIn'); await pg.waitForSelector('#inBG'); await pg.evaluate(() => document.querySelectorAll('#thongbao > *').forEach((x) => x.remove())); await pg.screenshot({ path: 'demo/4-in-bao-gia.png' });
+    const s = await pg.locator('#inBG').innerText();
+    if (!s.includes('BÁO GIÁ SỬA CHỮA') || !s.includes('180.000') || s.includes('Má phanh') || !s.includes('59X1-123.45')) throw new Error(s.slice(0, 300));
+    await pg.screenshot({ path: 'baogia.png' }); await pg.locator('.mo-nen').last().locator('[data-dong]').click();
+  });
+  await step('khách đồng ý, giao thợ, hẹn giờ lấy, bắt đầu sửa', async () => {
+    await pg.selectOption('.hop #tho', { label: 'Thợ Minh' }); await pg.fill('.hop #hen', '2026-12-31T17:30'); await pg.evaluate(() => document.querySelectorAll('#thongbao > *').forEach((x) => x.remove())); await pg.screenshot({ path: 'demo/5-dong-y-hen-gio.png' });
+    await pg.click('#dyl'); await pg.waitForSelector('.hop >> text=Kiểm tra chất lượng');
+    await pg.waitForSelector('.hop >> text=Hẹn lấy xe');
     const tg = await pg.locator('.hop .tong').innerText(); if (!tg.includes('180.000')) throw new Error(tg);
   });
-  await step('giao thợ, bắt đầu sửa', async () => {
-    await pg.selectOption('#tho', { label: 'Thợ Minh' }); await pg.click('#bd'); await pg.waitForSelector('.hop >> text=Kiểm tra chất lượng');
-  });
-  await step('phát sinh vá săm, khách đồng ý', async () => {
-    await pick('.hop', 'va', 'Vá săm'); await pg.waitForSelector('.hop >> text=chờ khách');
-    await pg.click('#ps'); await pg.waitForSelector('.hop >> text=Kiểm tra chất lượng');
-    const tg = await pg.locator('.hop .tong').innerText(); if (!tg.includes('210.000')) throw new Error(tg);
+  await step('phát sinh vá săm và má phanh, rồi bỏ má phanh', async () => {
+    await pick('.hop', 'va', 'Vá săm'); await pg.waitForSelector('.hop td:has-text("Vá săm")');
+    let tg = await pg.locator('.hop .tong').innerText(); if (!tg.includes('210.000')) throw new Error(tg);
+    await pick('.hop', 'phanh', 'Má phanh trước'); await pg.waitForSelector('.hop td:has-text("Má phanh trước")');
+    pg.once('dialog', (d) => d.accept('Khách đổi ý'));
+    await pg.locator('.hop tr:has(td:has-text("Má phanh trước")) [data-bo]').click(); await pg.waitForSelector('.hop >> text=Đã bỏ'); await pg.evaluate(() => document.querySelectorAll('#thongbao > *').forEach((x) => x.remove())); await pg.screenshot({ path: 'demo/6-dang-sua-phat-sinh-bo-dong.png' });
+    tg = await pg.locator('.hop .tong').innerText(); if (!tg.includes('210.000')) throw new Error(tg);
   });
   await step('QC đạt, thu tiền, hóa đơn bán hàng', async () => {
     await pg.click('#dat'); await pg.waitForSelector('#giao');
-    await pg.fill('#kt', '250000'); if ((await pg.inputValue('#thoi')) !== '40.000') throw new Error('thối ' + await pg.inputValue('#thoi'));
-    await pg.click('#giao'); await pg.waitForSelector('#inHD');
+    await pg.fill('#kt', '250000'); await pg.evaluate(() => document.querySelectorAll('#thongbao > *').forEach((x) => x.remove())); await pg.screenshot({ path: 'demo/7-thanh-toan.png' }); if ((await pg.inputValue('#thoi')) !== '40.000') throw new Error('thối ' + await pg.inputValue('#thoi'));
+    await pg.click('#giao'); await pg.waitForSelector('#inHD'); await pg.evaluate(() => document.querySelectorAll('#thongbao > *').forEach((x) => x.remove())); await pg.screenshot({ path: 'demo/8-hoa-don.png' });
     const s = await pg.locator('#inHD').innerText();
     if (!s.includes('HÓA ĐƠN BÁN HÀNG') || !s.includes('210.000') || !s.includes('Kiểm tra điện') || s.includes('Má phanh') || s.includes('Thuế GTGT') || !s.includes('Hai trăm mười nghìn đồng')) throw new Error(s.slice(0, 300));
     await pg.screenshot({ path: 'hoadon.png' }); await pg.click('.hop [data-dong]');
   });
   await step('sửa nhanh', async () => {
     await pg.click('#suaNhanh'); await pg.fill('#sdt', '0909111222'); await pg.press('#sdt', 'Tab'); await pg.waitForSelector('#khTT >> text=Khách cũ');
-    if ((await pg.inputValue('#kh')) !== 'Anh Hùng') throw new Error('không điền tên khách cũ');
+    await pg.waitForFunction(() => document.querySelector('.mo-nen:last-of-type #kh')?.value === 'Anh Hùng', null, { timeout: 5000 })
+      .catch(async () => { throw new Error('không điền tên khách cũ: ' + (await pg.locator('#kh').count()) + ' ô'); });
     await pick('.hop', 'va', 'Vá săm'); await pg.fill('#kt', '50000'); await pg.screenshot({ path: 'suanhanh.png' }); await pg.click('#luu');
     await pg.waitForSelector('#inHD >> text=30.000'); await pg.click('.hop [data-dong]');
   });
