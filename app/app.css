@@ -91,3 +91,13 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--nen)}
 .nut-xo{position:absolute;right:4px;bottom:4px;width:26px;height:28px;border:0;background:none;color:var(--mo);cursor:pointer;font-size:14px;border-radius:6px}
 .nut-xo:hover{background:var(--xanh-nhat);color:var(--xanh)}
 li.them-moi{color:var(--xanh);font-weight:600;border-top:1px solid var(--vien);margin-top:2px}
+/* Phụ tùng thuộc công việc: nút + trước công việc, phụ tùng thụt vào */
+.o-ten{display:flex;align-items:center;gap:6px}
+.o-ten .goiy{flex:1;margin:0}
+.nut-mo{flex:0 0 auto;width:26px;height:26px;padding:0;border:1px solid var(--vien);border-radius:6px;background:#fff;color:var(--xanh);font-weight:700;font-size:16px;line-height:1;cursor:pointer}
+.nut-mo:hover{background:var(--xanh-nhat)}
+.luoi-dong tr.dong-con td:nth-child(2){padding-left:40px}
+.luoi-dong tr.dong-con td:nth-child(2) .o-ten{border-left:2px solid var(--vien);padding-left:8px}
+table tr.dong-con > td:first-child{padding-left:40px}
+.luoi-dong tr.dong-con > td:first-child{padding-left:0}
+tr.dong-con{background:#fafcfe}

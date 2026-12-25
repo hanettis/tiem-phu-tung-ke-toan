@@ -109,3 +109,20 @@ select public.cancel_repair_order(:'bd', 'thử hủy');
 select t.ok((select ton from parts where ma = 'LOC-GIO-01') = :ton0 and (select du_cuoi_ky from public.trial_balance(current_date - 5, current_date) where so_tk = '156')
            = (select sum(gia_tri_ton) from parts), 'Hủy phiếu sau khi bỏ dòng: kho và sổ vẫn khớp');
 reset role;
+-- Phụ tùng thuộc công việc: lập phiếu với "cha", bỏ công việc thì bỏ luôn phụ tùng của nó
+set role app_user;
+select t.la('a0000000-0000-0000-0000-000000000001');
+select public.create_repair_order(jsonb_build_object('bien_so', '59K1-888.88', 'khach', 'Chị Tư', 'lines', jsonb_build_array(
+  jsonb_build_object('loai', 'cong', 'ten', 'Thay lọc gió', 'sl', 1, 'gia', 30000),
+  jsonb_build_object('loai', 'pt', 'part_id', (select id from parts where ma = 'LOC-GIO-01'), 'sl', 1, 'gia', 90000, 'cha', 0),
+  jsonb_build_object('loai', 'cong', 'ten', 'Rửa xe', 'sl', 1, 'gia', 20000)))) as cg \gset
+select t.ok((select thuoc_dong = (select id from repair_order_lines where order_id = :'cg' and ten = 'Thay lọc gió')
+             from repair_order_lines where order_id = :'cg' and loai = 'pt'), 'Phụ tùng ghi nhớ thuộc công việc nào');
+select t.ok((select count(*) = 0 from repair_order_lines where order_id = :'cg' and ten = 'Rửa xe' and thuoc_dong is not null), 'Việc khác không bị gắn nhầm');
+select public.confirm_quote(:'cg', 'tai_cho', '{}');
+select ton as ton1 from parts where ma = 'LOC-GIO-01' \gset
+select public.start_repair(:'cg', null);
+select public.remove_repair_line((select id from repair_order_lines where order_id = :'cg' and ten = 'Thay lọc gió'), 'Khách đổi ý');
+select t.ok((select count(*) = 2 from repair_order_lines where order_id = :'cg' and dong_y = false), 'Bỏ công việc thì bỏ luôn phụ tùng của nó');
+select t.ok((select ton from parts where ma = 'LOC-GIO-01') = :ton1 and (select pt = 0 and cong = 20000 from public.order_totals(:'cg')), 'Phụ tùng nhập lại kho, chỉ còn tính rửa xe');
+reset role;

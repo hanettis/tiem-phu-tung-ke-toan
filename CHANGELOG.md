@@ -6,6 +6,7 @@
 - Khách đồng ý: chọn thợ, hẹn giờ lấy xe, bắt đầu sửa. Giờ hẹn hiện trên bảng xưởng (quá hẹn thì đỏ).
 - Đang sửa: thêm việc phát sinh là ghi nhận luôn; bỏ được dòng, phụ tùng đã xuất thì tự nhập lại kho (migration 018).
 - Danh sách xổ xuống mở khi bấm vào ô hoặc nút ▾.
+- Phụ tùng nằm trong công việc: bỏ icon, công việc có nút + để mở phụ tùng của nó (thụt vào) và thêm phụ tùng cho việc đó; bỏ công việc thì bỏ luôn phụ tùng (cột thuoc_dong, migration 018).
 
 ## 2.4.0 · 24/12/2026
 - Ô chọn khách, nhà cung cấp, dịch vụ, phụ tùng có nút ▾ xổ danh sách; chưa có thì chọn "+ Thêm mới" ngay trên phiếu.
