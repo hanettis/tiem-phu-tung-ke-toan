@@ -1,7 +1,9 @@
 :root{--nen:#f4f7fb;--the:#fff;--chu:#1b2733;--mo:#5f6f80;--vien:#dfe6ee;--xanh:#1d6fe0;--xanh-nhat:#e8f1fd;--do:#c62f2f;--do-nhat:#fdeceb;--luc:#1d8a4f;--luc-nhat:#e6f5ec;--vang:#a86a00;--vang-nhat:#fff5df}
 *{box-sizing:border-box}
-body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--nen);color:var(--chu)}
-button,input,select,textarea{font:inherit}
+body{margin:0;font-family:"Segoe UI","Segoe UI Variable Text","Segoe UI Variable",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.45;background:var(--nen);color:var(--chu)}
+button,input,select,textarea,table,th,td,h1,h2,h3,b,strong{font-family:inherit}
+button,input,select,textarea{font-size:inherit;line-height:inherit}
+h1,h2,h3,th,b,strong{font-weight:600}
 .cho{padding:40px;text-align:center;color:var(--mo)}
 /* khung */
 .khung{display:grid;grid-template-columns:220px 1fr;min-height:100vh}

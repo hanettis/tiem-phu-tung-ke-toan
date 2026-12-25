@@ -1,11 +1,12 @@
 # Lịch sử phiên bản
 
-## 2.5.0 · chờ duyệt
+## 2.5.0 · 25/12/2026
 - Báo giá gọn cho tiệm nhỏ: bỏ cột "Cần làm / Nên làm" và ô tick từng dòng. Khách muốn bớt việc thì sửa phiếu (bỏ dòng, đổi giá), không sửa thì hủy phiếu.
 - In báo giá cho khách xem và ký.
 - Khách đồng ý: chọn thợ, hẹn giờ lấy xe, bắt đầu sửa. Giờ hẹn hiện trên bảng xưởng (quá hẹn thì đỏ).
 - Đang sửa: thêm việc phát sinh là ghi nhận luôn; bỏ được dòng, phụ tùng đã xuất thì tự nhập lại kho (migration 018).
 - Danh sách xổ xuống mở khi bấm vào ô hoặc nút ▾.
+- Toàn bộ giao diện dùng font Segoe UI.
 - Phụ tùng nằm trong công việc: bỏ icon, công việc có nút + để mở phụ tùng của nó (thụt vào) và thêm phụ tùng cho việc đó; bỏ công việc thì bỏ luôn phụ tùng (cột thuoc_dong, migration 018).
 
 ## 2.4.0 · 24/12/2026
