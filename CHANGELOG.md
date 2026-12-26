@@ -1,6 +1,6 @@
 # Lịch sử phiên bản
 
-## 2.5.1 · chờ duyệt
+## 2.5.1 · 26/12/2026
 - Màn đăng nhập có ô "Ghi nhớ đăng nhập trên máy này". Bỏ dấu (máy dùng chung) thì đóng trình duyệt là phải đăng nhập lại.
 - Mở trang nhanh hơn: tải hồ sơ và danh mục cùng lúc, nối sẵn tới máy chủ, tải trước các file mã.
 
