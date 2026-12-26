@@ -3,9 +3,16 @@ import { cauHinh } from './config.js';
 
 const { url: URL0, key: KEY } = cauHinh();
 const LS = 'tpt-phien';
-let phien = JSON.parse(localStorage.getItem(LS) || 'null');
+// Ghi nhớ đăng nhập: lưu phiên trong localStorage (mở lại trình duyệt vẫn còn).
+// Không ghi nhớ (máy dùng chung): lưu trong sessionStorage, đóng trình duyệt là phải đăng nhập lại.
+let nho = !!localStorage.getItem(LS) || !sessionStorage.getItem(LS);
+let phien = JSON.parse(localStorage.getItem(LS) || sessionStorage.getItem(LS) || 'null');
 
-function luu(p) { phien = p; if (p) localStorage.setItem(LS, JSON.stringify(p)); else localStorage.removeItem(LS); }
+function luu(p) {
+  phien = p;
+  localStorage.removeItem(LS); sessionStorage.removeItem(LS);
+  if (p) (nho ? localStorage : sessionStorage).setItem(LS, JSON.stringify(p));
+}
 
 export class LoiMayChu extends Error {}
 
@@ -48,8 +55,10 @@ function nhanPhien(d) {
   luu(d); return d;
 }
 
-export const dangNhap = async (email, matKhau) =>
-  nhanPhien(await goi('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password: matKhau }, auth: false }));
+export const dangNhap = async (email, matKhau, ghiNho = true) => {
+  const d = await goi('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password: matKhau }, auth: false });
+  nho = ghiNho; return nhanPhien(d);
+};
 export async function dangXuat() { try { await goi('/auth/v1/logout', { method: 'POST' }); } catch {} luu(null); }
 export const quenMatKhau = (email) =>
   goi('/auth/v1/recover', { method: 'POST', body: { email, redirect_to: location.origin + location.pathname }, auth: false });

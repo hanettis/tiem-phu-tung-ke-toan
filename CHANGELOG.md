@@ -1,5 +1,9 @@
 # Lịch sử phiên bản
 
+## 2.5.1 · chờ duyệt
+- Màn đăng nhập có ô "Ghi nhớ đăng nhập trên máy này". Bỏ dấu (máy dùng chung) thì đóng trình duyệt là phải đăng nhập lại.
+- Mở trang nhanh hơn: tải hồ sơ và danh mục cùng lúc, nối sẵn tới máy chủ, tải trước các file mã.
+
 ## 2.5.0 · 25/12/2026
 - Báo giá gọn cho tiệm nhỏ: bỏ cột "Cần làm / Nên làm" và ô tick từng dòng. Khách muốn bớt việc thì sửa phiếu (bỏ dòng, đổi giá), không sửa thì hủy phiếu.
 - In báo giá cho khách xem và ký.

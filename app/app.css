@@ -103,3 +103,5 @@ li.them-moi{color:var(--xanh);font-weight:600;border-top:1px solid var(--vien);m
 table tr.dong-con > td:first-child{padding-left:40px}
 .luoi-dong tr.dong-con > td:first-child{padding-left:0}
 tr.dong-con{background:#fafcfe}
+.dangnhap .ghi-nho{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:400;cursor:pointer}
+.dangnhap .ghi-nho input{width:auto;margin:0}

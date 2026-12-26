@@ -2,7 +2,7 @@
 import * as api from './api.js';
 import { docTien } from '../src/core/doc-so.js';
 
-const PHIEN_BAN = '2.5.0';
+const PHIEN_BAN = '2.5.1';
 const $ = (s, g = document) => g.querySelector(s);
 const $$ = (s, g = document) => [...g.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -46,12 +46,15 @@ async function khoiDong() {
   const loai = api.nhanPhienTuLienKet();
   if (!api.coPhien()) return manDangNhap();
   if (loai === 'invite' || loai === 'recovery') return manDatMatKhau(loai);
+  // Tải hồ sơ và danh mục cùng lúc để trang mở nhanh hơn
+  const danhMuc = taiDanhMuc().then(() => null, (e) => e);
   try {
     S.toi = await api.rpc('my_profile');
   } catch (e) { return manDangNhap(e.message); }
   if (!S.toi) return manChuaNoi();
   if (S.toi.role === 'cho_cap_quyen') return manChoQuyen();
-  await taiDanhMuc();
+  const loiDm = await danhMuc;
+  if (loiDm) await taiDanhMuc();
   const muon = location.hash.slice(1);
   const duoc = MENU.filter(([k, , q]) => duocXem(q));
   S.trang = duoc.find(([k]) => k === muon) ? muon : duoc[0][0];
@@ -82,13 +85,15 @@ async function manDangNhap(loiTruoc) {
     <h1>Tiệm phụ tùng</h1><p class="mo">Đăng nhập bằng tài khoản Admin của tiệm đã tạo cho bạn.</p>
     <label>Tên đăng nhập, số điện thoại hoặc email</label><input name="email" autocomplete="username" autocapitalize="none" required>
     <label style="margin-top:10px">Mật khẩu</label><input name="mk" type="password" autocomplete="current-password" required>
+    <label class="ghi-nho"><input type="checkbox" name="nho" checked> Ghi nhớ đăng nhập trên máy này</label>
+    <p class="mo" style="margin:2px 0 0">Máy dùng chung thì bỏ dấu: đóng trình duyệt là phải đăng nhập lại.</p>
     <button class="nut chinh-nut">Đăng nhập</button>
     <p class="loi" id="dnLoi">${esc(loiTruoc || '')}</p>
     <p class="mo">Quên mật khẩu: nhờ Admin của tiệm đặt lại. Tài khoản có email thật thì <a href="#" id="quen">gửi thư đặt lại</a>.</p></form>`;
   $('#fDN').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    try { await lam(f.querySelector('button'), async () => api.dangNhap(await api.emailTu(f.email.value), f.mk.value)); khoiDong(); }
+    try { await lam(f.querySelector('button'), async () => api.dangNhap(await api.emailTu(f.email.value), f.mk.value, f.nho.checked)); khoiDong(); }
     catch (er) { $('#dnLoi').textContent = er.message; }
   };
   $('#quen').onclick = async (e) => {
